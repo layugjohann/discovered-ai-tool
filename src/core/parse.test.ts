@@ -250,7 +250,7 @@ describe('file format', () => {
 
 describe('dates', () => {
   const dated = (...dates: string[]) =>
-    parse(csv('Candidate Name,Job Title,Status,Status Date', ...dates.map((d, i) => `P${i},Plumber,Offer Sent,"${d}"`)));
+    parse(csv('Candidate Name,Email,Job Title,Status,Status Date', ...dates.map((d, i) => `P${i},p${i}@x.com,Plumber,Offer Sent,"${d}"`)));
   const isoDates = (r: ParseResult) => r.applications.map((a) => a.statusDate);
 
   it('reads ISO, "D Mon YYYY" and "D Month YYYY"', () => {
