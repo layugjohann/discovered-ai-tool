@@ -476,3 +476,76 @@ describe('scale', () => {
     expectAccounting(r, range(2, 10_001));
   });
 });
+
+describe('fixes from the review of PRs #2 and #3', () => {
+  it('says once what it did when a file has an unknown column and rows with extra cells', () => {
+    const r = parse(csv('Candidate Name,Job Title,Status,Source', 'Ann Ng,Plumber,Rejected,Indeed,surprise', 'Bo Li,Plumber,Rejected,Referral'));
+    const [entry] = entries(r, 'unknown-column');
+    expect(entry.message).toContain('"Source"');
+    expect(entry.message).toContain('line 2');
+    expect(entry.action.match(/\bkept\b/g)).toHaveLength(1);
+    expectPlainEnglish(r);
+  });
+
+  it('says what was set aside once when a column clash comes with an unknown column', () => {
+    const r = parse(csv('Candidate Name,Name,Job Title,Status,Source', 'Ann Ng,Ann,Plumber,Rejected,Indeed'));
+    const [entry] = entries(r, 'unknown-column');
+    expect(entry.message).toContain('"Name"');
+    expect(entry.action).toContain('"Candidate Name"');
+    expect(entry.action.match(/\bkept\b/g)).toHaveLength(1);
+  });
+
+  it('says which values from a losing conflicting row were not kept, and never claims they were', () => {
+    const r = parse(
+      csv(
+        'Candidate Name,Email,Job Title,Status,Status Date,Source',
+        'Ann Ng,ann@example.com,Plumber,New candidate,2026-11-01,Indeed,extra-cell',
+        'Ann Ng,ann@example.com,Plumber,Offer Sent,2026-11-20,Referral',
+      ),
+    );
+    expect(r.applications).toHaveLength(1);
+    expect(r.applications[0].extra).toEqual({ Source: 'Referral' });
+    const [conflict] = entries(r, 'conflicting-rows');
+    expect(conflict.action).toMatch(/not kept/);
+    expect(conflict.action).toContain('"Source"');
+    expect(conflict.action).toContain('line 2');
+    const [unknown] = entries(r, 'unknown-column');
+    // The unknown-column entry must not claim line 2's values were kept.
+    expect(unknown.action).toMatch(/except/);
+    expect(unknown.action).toContain('line 2');
+    expectPlainEnglish(r);
+  });
+
+  it('does not mention dropped values when the losing row has none that differ', () => {
+    const r = parse(
+      csv(
+        'Candidate Name,Email,Job Title,Status,Status Date,Source',
+        'Ann Ng,ann@example.com,Plumber,New candidate,2026-11-01,Indeed',
+        'Ann Ng,ann@example.com,Plumber,Offer Sent,2026-11-20,indeed',
+        'Bo Li,bo@example.com,Plumber,New candidate,2026-11-01,',
+        'Bo Li,bo@example.com,Plumber,Offer Sent,2026-11-20,Referral',
+      ),
+    );
+    for (const e of entries(r, 'conflicting-rows')) expect(e.action).not.toMatch(/not kept/);
+    expect(entries(r, 'unknown-column')[0].action).not.toMatch(/except/);
+  });
+
+  it('uses glossary words in the missing-email action', () => {
+    const r = parse(csv('Candidate Name,Job Title,Status', 'Ann Ng,Plumber,Offer Sent'));
+    const [entry] = entries(r, 'missing-email');
+    expect(entry.action).toContain('two different Candidates with the same name');
+    expect(entry.action).not.toMatch(/\bpeople\b/);
+  });
+
+  it('mentions an Assessment Score it cannot read in the unknown-column entry', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,n/a', 'Bo Li,bo@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,85%', 'Cy Do,cy@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,'));
+    expect(r.applications.map((a) => a.assessmentScore)).toEqual([null, 85, null]);
+    const unknown = entries(r, 'unknown-column');
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0].message).toContain('Assessment Score');
+    expect(unknown[0].message).toContain('"n/a"');
+    expect(unknown[0].rows).toEqual([2]);
+    expect(unknown[0].action).toMatch(/blank/);
+    expectPlainEnglish(r);
+  });
+});

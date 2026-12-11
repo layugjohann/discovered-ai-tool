@@ -1,4 +1,5 @@
 import { daysBetween } from './isoDate';
+import { displayDate } from './parse/dates';
 import type {
   Application,
   CustomerProfile,
@@ -175,7 +176,7 @@ function evaluationChecks(
   if (futureDated.length > 0) {
     entries.push({
       kind: 'future-date',
-      message: `${plural(futureDated.length, 'application')} ${futureDated.length === 1 ? 'has' : 'have'} a Status Date after the As-of Date (${asOfDate}).`,
+      message: `${plural(futureDated.length, 'application')} ${futureDated.length === 1 ? 'has' : 'have'} a Status Date after the As-of Date (${displayDate(asOfDate)}).`,
       action: 'Treated as 0 days in their current status.',
       rows: linesOf(futureDated),
     });
@@ -186,7 +187,7 @@ function evaluationChecks(
     if (age > STALE_EXPORT_DAYS) {
       entries.push({
         kind: 'stale-export',
-        message: `The newest Status Date in this Export is ${parsed.newestStatusDate}, ${plural(age, 'day')} before the As-of Date (${asOfDate}). The Export may be out of date.`,
+        message: `The newest Status Date in this Export is ${displayDate(parsed.newestStatusDate)}, ${plural(age, 'day')} before the As-of Date (${displayDate(asOfDate)}). The Export may be out of date.`,
         action: 'Counted Days Stuck up to the As-of Date anyway. Download a fresh Export if this looks wrong.',
         rows: [],
       });

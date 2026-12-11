@@ -124,6 +124,8 @@ describe('evaluate: Days Stuck', () => {
     const future = report.dataCheck.filter((e) => e.kind === 'future-date');
     expect(future).toHaveLength(1);
     expect(future[0].rows).toEqual([4, 7]);
+    expect(future[0].message).toContain('(30 Nov 2026)');
+    expect(future[0].message).not.toContain(AS_OF);
   });
 
   it('no future-date entry when nothing is after the As-of Date', () => {
@@ -228,7 +230,9 @@ describe('evaluate: Report', () => {
     const stale = at8.dataCheck.filter((e) => e.kind === 'stale-export');
     expect(stale).toHaveLength(1);
     expect(stale[0].rows).toEqual([]);
-    expect(stale[0].message).toContain(isoMinus(AS_OF, 8));
+    expect(stale[0].message).toContain('22 Nov 2026');
+    expect(stale[0].message).toContain('(30 Nov 2026)');
+    expect(stale[0].message).not.toContain(AS_OF);
   });
 
   it('no stale-export when the Export has no Status Dates', () => {
