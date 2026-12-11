@@ -56,8 +56,10 @@ export function decideSlashOrder(raws: string[], fallback: SlashOrder): DateRead
   for (const raw of raws) {
     const parts = slashParts(raw);
     if (!parts) continue;
-    if (parts[0] > 12) dayFirstSeen = true;
-    if (parts[1] > 12) monthFirstSeen = true;
+    const [a, b, year] = parts;
+    // Only a date that is valid in one order is evidence for it; "13/13/2026" proves nothing.
+    if (a > 12 && toIso(year, b, a)) dayFirstSeen = true;
+    if (b > 12 && toIso(year, a, b)) monthFirstSeen = true;
   }
   if (dayFirstSeen && monthFirstSeen) return { order: 'mixed', fallback, assumed: false };
   if (dayFirstSeen) return { order: 'DMY', fallback, assumed: false };

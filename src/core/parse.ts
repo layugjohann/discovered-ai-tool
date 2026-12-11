@@ -18,13 +18,29 @@ interface Record_ {
 function readRecords(csvText: string): Record_[] {
   let text = csvText.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
   if (text.endsWith('\n')) text = text.slice(0, -1);
-  const { data } = Papa.parse<string[]>(text, { delimiter: ',', newline: '\n', quoteChar: '"', skipEmptyLines: false });
+  const { data, errors } = splitRecords(text);
+  // An unclosed quote (e.g. a name written as `"Bo" Li`) makes one record swallow every line after it.
+  // From that record on, read each line on its own so no Application disappears into a single cell.
+  const unclosedAt = errors.find((e) => e.code === 'MissingQuotes')?.row;
+  const intact = unclosedAt === undefined ? data : data.slice(0, unclosedAt);
   let line = 1;
-  return data.map((cells) => {
+  const records = intact.map((cells) => {
     const record = { line, cells };
     line += 1 + cells.reduce((n, cell) => n + (cell.match(/\n/g)?.length ?? 0), 0);
     return record;
   });
+  if (unclosedAt !== undefined) {
+    for (const physical of text.split('\n').slice(line - 1)) {
+      const one = splitRecords(physical);
+      const cells = one.errors.some((e) => e.type === 'Quotes') ? physical.split(',') : (one.data[0] ?? ['']);
+      records.push({ line: line++, cells });
+    }
+  }
+  return records;
+}
+
+function splitRecords(text: string) {
+  return Papa.parse<string[]>(text, { delimiter: ',', newline: '\n', quoteChar: '"', skipEmptyLines: false });
 }
 
 const isBlank = (cells: string[]) => cells.every((cell) => cell.trim() === '');
@@ -41,26 +57,23 @@ function readScore(raw: string): number | null {
 }
 
 function columnEntries(columns: ColumnMap, profile: CustomerProfile): DataCheckEntry[] {
-  const out: DataCheckEntry[] = [];
+  // One entry covers both unknown columns and columns set aside in a clash: the Spec allows one unknown-column entry.
+  const messages: string[] = [];
+  const actions: string[] = [];
   if (columns.unknown.length > 0) {
-    out.push({
-      kind: 'unknown-column',
-      message: `The file has ${plural(columns.unknown.length, 'column')} we don't use: ${joinList(columns.unknown.map(quoted), columns.unknown.length)}.`,
-      action: 'We kept the values with each application but did not use them to decide anything.',
-      rows: [],
-    });
+    messages.push(
+      `The file has ${plural(columns.unknown.length, 'column')} we don't use: ${joinList(columns.unknown.map(quoted), columns.unknown.length)}.`,
+    );
+    actions.push('We kept the values with each application but did not use them to decide anything.');
   }
   for (const clash of columns.clashes) {
-    out.push({
-      kind: 'unknown-column',
-      message:
-        `More than one column could be the ${fieldLabel(profile, clash.field)}: ` +
+    messages.push(
+      `More than one column could be the ${fieldLabel(profile, clash.field)}: ` +
         `${joinList([clash.used, ...clash.others].map(quoted))}.`,
-      action: `We used ${quoted(clash.used)} and kept ${joinList(clash.others.map(quoted))} with each application without using it.`,
-      rows: [],
-    });
+    );
+    actions.push(`We used ${quoted(clash.used)} and kept ${joinList(clash.others.map(quoted))} with each application without using it.`);
   }
-  return out;
+  return messages.length ? [{ kind: 'unknown-column', message: messages.join(' '), action: actions.join(' '), rows: [] }] : [];
 }
 
 export function parseExport(csvText: string, profile: CustomerProfile): ParseResult {

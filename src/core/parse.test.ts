@@ -181,6 +181,15 @@ describe('columns', () => {
     expectPlainEnglish(r);
   });
 
+  it('reports unknown and set-aside columns in one unknown-column entry', () => {
+    const r = parse(csv('Date,Candidate Name,Job Title,Status,Status Date,Notes', '2026-01-01,Ann Ng,Plumber,Offer Sent,2026-11-05,hi'));
+    const unknown = entries(r, 'unknown-column');
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0].message).toContain('"Notes"');
+    expect(unknown[0].message).toContain('"Date"');
+    expectPlainEnglish(r);
+  });
+
   it('gives repeated unknown column names their own extra keys', () => {
     const r = parse(csv('Candidate Name,Job Title,Status,Notes,Notes', 'Ann Ng,Plumber,Offer Sent,one,two'));
     expect(r.applications[0].extra).toEqual({ Notes: 'one', 'Notes (2)': 'two' });
@@ -228,6 +237,15 @@ describe('file format', () => {
     expect(r.applications[1].extra.Notes).toBe('says "hi"');
     expect(r.dataRowCount).toBe(3);
     expect(r.unknownColumns).toEqual(['Notes']);
+  });
+
+  it('reads every line after an unclosed quote instead of swallowing the rest of the file', () => {
+    const r = parse(
+      csv(HEADER, '"Bo" Li,b@x.com,Plumber,Dana,Offer Sent,2026-11-01,', 'Cy Do,c@x.com,Plumber,Dana,Rejected,2026-11-02,', 'Di Wu,d@x.com,Plumber,Dana,Offer Sent,2026-11-03,'),
+    );
+    expect(r.applications.map((a) => a.candidateName)).toEqual(['"Bo" Li', 'Cy Do', 'Di Wu']);
+    expect(r.dataRowCount).toBe(3);
+    expectAccounting(r, [2, 3, 4]);
   });
 
   it('drops blank rows and reports their line numbers', () => {
@@ -293,6 +311,12 @@ describe('dates', () => {
     const [entry] = entries(r, 'date-order-assumed');
     expect(entry).toBeDefined();
     expectPlainEnglish(r);
+  });
+
+  it('does not let an impossible slash date decide the order', () => {
+    const r = dated('25/12/2026', '3/4/2026', '13/13/2026');
+    expect(isoDates(r)).toEqual(['2026-12-25', '2026-04-03', null]);
+    expect(kinds(r).has('date-order-assumed')).toBe(false);
   });
 
   it('does not let unrelated slash dates in no-date rows decide anything', () => {
