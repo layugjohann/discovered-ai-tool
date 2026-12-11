@@ -41,7 +41,7 @@ const decodeParts = (eml: string) =>
 describe('renderEmail', () => {
   it('prints the text body for a sample-like Mike Torres list (for the reviewer)', () => {
     const draft = renderEmail(mikeTorresList(), { asOfDate: AS_OF, to: 'mike.torres@example.com', fromName: 'Office Manager' });
-    console.log(`\n----- Subject: ${draft.subject}\n${draft.text}-----`);
+    process.stdout.write(`\n----- Subject: ${draft.subject}\n${draft.text}-----\n`);
     expect(draft.text).toContain('Hi Mike,');
   });
 
