@@ -1,6 +1,6 @@
 # 02: Parse and normalize the Export, with the Data Check
 
-Status: needs-info
+Status: in-progress
 Blocked by: 01
 Spec: .scratch/stuck-candidates/spec.md
 
@@ -46,3 +46,17 @@ Usage: Implementer 40 input, 38,486 output, 67,942 cache creation, 1,124,435 cac
 **Spec disagreement resolved (2026-12-11)**
 
 - Spec and checklist updated: the `missing-required-column` entry lists every data line in `rows`, and the accounting invariant now counts that entry. Also added: extra cells beyond the headings are reported, and the boundary test covers `new Date()` and `require`. Branch rebased onto `main` (now includes the coding standards).
+
+Usage: Implementer 26 input, 9,490 output, 38,566 cache creation, 506,356 cache read; Review Session 14 input, 7,667 output, 51,291 cache creation, 362,380 cache read.
+
+**Review Session: Non-critical Findings**
+
+- The missing-email action says 'two different people with the same name'; the glossary avoids 'person' for Candidate.
+- When a row loses a conflict, its extra and unknown-column values are dropped, but the unknown-column action still says the extra values were kept with that application.
+- parseExport is long; the builders for the date-order, missing-email, multiple-jobs and date entries could be split into their own functions.
+- An unreadable value in the score column becomes assessmentScore null with no Data Check mention (no Spec kind exists for it).
+- dataRowCount counts records, not physical lines; continuation lines of quoted multi-line cells are in no sourceRows. The Spec's 'data line' is ambiguous here.
+
+**Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-02-2026-12-11T11-50-39-056Z.log`).
+
+Usage: Body writer 2 input, 1,558 output, 40,103 cache creation, 12,003 cache read.
