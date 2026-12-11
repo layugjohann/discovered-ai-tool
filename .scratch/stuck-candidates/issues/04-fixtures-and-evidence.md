@@ -1,6 +1,7 @@
 # 04: Messy fixtures, 10k generator, end-to-end tests
 
-Status: in-progress
+Status: awaiting-merge
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/4
 Blocked by: 02, 03
 Spec: .scratch/stuck-candidates/spec.md
 
@@ -40,3 +41,5 @@ Usage: Implementer 10 input, 1,972 output, 23,311 cache creation, 127,722 cache 
 **Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-04-2026-12-11T12-34-11-907Z.log`).
 
 Usage: Body writer 2 input, 1,604 output, 42,287 cache creation, 12,003 cache read.
+
+**Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/4
