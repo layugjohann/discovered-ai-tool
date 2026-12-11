@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { displayName, fieldLabel, mapColumns, type ColumnMap } from './parse/columns';
+import { displayName, fieldLabel, mapColumns, surplusKeys, type ColumnMap } from './parse/columns';
 import { decideSlashOrder, isAmbiguousSlashDate, readDate } from './parse/dates';
 import { mergeRows, type Row } from './parse/dedupe';
 import { fold, joinList, lineList, plural, quoted, tidy } from './parse/text';
@@ -56,8 +56,8 @@ function readScore(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function columnEntries(columns: ColumnMap, profile: CustomerProfile): DataCheckEntry[] {
-  // One entry covers both unknown columns and columns set aside in a clash: the Spec allows one unknown-column entry.
+function columnEntries(columns: ColumnMap, profile: CustomerProfile, surplusLines: number[]): DataCheckEntry[] {
+  // One entry covers unknown columns, columns set aside in a clash, and values beyond the last heading.
   const messages: string[] = [];
   const actions: string[] = [];
   if (columns.unknown.length > 0) {
@@ -73,7 +73,17 @@ function columnEntries(columns: ColumnMap, profile: CustomerProfile): DataCheckE
     );
     actions.push(`We used ${quoted(clash.used)} and kept ${joinList(clash.others.map(quoted))} with each application without using it.`);
   }
-  return messages.length ? [{ kind: 'unknown-column', message: messages.join(' '), action: actions.join(' '), rows: [] }] : [];
+  if (surplusLines.length > 0) {
+    messages.push(
+      `${plural(surplusLines.length, 'row has', 'rows have')} more values than the file has column names (${lineList(surplusLines)}).`,
+    );
+    actions.push(
+      `We kept the extra values with ${surplusLines.length === 1 ? 'that application' : 'those applications'} but did not use them to decide anything.`,
+    );
+  }
+  return messages.length
+    ? [{ kind: 'unknown-column', message: messages.join(' '), action: actions.join(' '), rows: surplusLines }]
+    : [];
 }
 
 export function parseExport(csvText: string, profile: CustomerProfile): ParseResult {
@@ -112,9 +122,10 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
           message:
             `The file has no ${joinList(names, names.length, 'or')} column, ` +
             `so we can't tell which applications are stuck. The columns we found were: ${joinList(header.map((_, i) => quoted(displayName(header, i))), header.length)}.`,
-          action: 'We did not read any applications. Please check this is the right export.',
-          rows: [],
+          action: `We did not read any of the ${plural(records.length, 'row')} in the file. Please check this is the right export.`,
+          rows: records.map((r) => r.line),
         },
+        ...blankEntry,
       ],
       dataRowCount,
     );
@@ -130,6 +141,10 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     profile.dateOrder,
   );
 
+  // Values beyond the last heading. Blank ones (e.g. a trailing comma) are ignored.
+  const surplus = surplusKeys(header, columns.extras, records.reduce((n, r) => Math.max(n, r.cells.length), header.length));
+  const surplusLines: number[] = [];
+
   const rows: Row[] = records.map(({ line, cells }) => {
     const candidateName = tidy(cell(cells, 'candidateName'));
     const email = cell(cells, 'email').trim() || null;
@@ -137,7 +152,10 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     const candidateKey = email ? email.toLowerCase() : `name:${fold(candidateName)}`;
     const extra: Record<string, string> = {};
     for (const { key, index } of columns.extras) extra[key] = cells[index] ?? '';
-    for (let i = header.length; i < cells.length; i++) extra[`Column ${i + 1}`] = cells[i];
+    for (let i = header.length; i < cells.length; i++) {
+      if (cells[i].trim() !== '') extra[surplus[i - header.length]] = cells[i];
+    }
+    if (cells.slice(header.length).some((c) => c.trim() !== '')) surplusLines.push(line);
     const rawDate = cell(cells, 'statusDate');
     return {
       line,
@@ -249,7 +267,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
   return {
     applications,
     dataCheck: [
-      ...columnEntries(columns, profile),
+      ...columnEntries(columns, profile, surplusLines),
       ...dateOrderEntries,
       ...blankEntry,
       ...mergeEntries,

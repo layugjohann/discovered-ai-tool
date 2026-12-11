@@ -1,6 +1,6 @@
 // Matches the Export's header to the Customer Profile's column aliases.
 import type { ColumnKey, CustomerProfile } from '../types';
-import { headerKey, tidy } from './text';
+import { fold, headerKey, tidy } from './text';
 
 export interface ColumnMap {
   /** Column position for each field the file has. */
@@ -77,4 +77,21 @@ export function displayName(header: string[], index: number): string {
 /** The name the Office Manager knows a field by: the profile's first alias. */
 export function fieldLabel(profile: CustomerProfile, field: ColumnKey): string {
   return profile.columns[field]?.[0] ?? field;
+}
+
+/**
+ * Keys for values beyond the last heading: "Column N" by position, made unique against every
+ * heading (real or blank) and every key already in use, ignoring case and spacing.
+ */
+export function surplusKeys(header: string[], extras: ColumnMap['extras'], cellCount: number): string[] {
+  const taken = new Set([...header.map((_, i) => fold(displayName(header, i))), ...extras.map((e) => fold(e.key))]);
+  const keys: string[] = [];
+  for (let index = header.length; index < cellCount; index++) {
+    const base = `Column ${index + 1}`;
+    let key = base;
+    for (let n = 2; taken.has(fold(key)); n++) key = `${base} (${n})`;
+    taken.add(fold(key));
+    keys.push(key);
+  }
+  return keys;
 }
