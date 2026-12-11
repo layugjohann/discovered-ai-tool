@@ -1,6 +1,7 @@
 # 02: Parse and normalize the Export, with the Data Check
 
-Status: in-progress
+Status: awaiting-merge
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/2
 Blocked by: 01
 Spec: .scratch/stuck-candidates/spec.md
 
@@ -60,3 +61,5 @@ Usage: Implementer 26 input, 9,490 output, 38,566 cache creation, 506,356 cache 
 **Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-02-2026-12-11T11-50-39-056Z.log`).
 
 Usage: Body writer 2 input, 1,558 output, 40,103 cache creation, 12,003 cache read.
+
+**Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/2
