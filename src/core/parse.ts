@@ -197,7 +197,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     dateOrderEntries.push({
       kind: 'date-order-assumed',
       message: `Nothing in the file shows whether dates like ${quoted(rows.find((r) => isAmbiguousSlashDate(r.rawDate))!.rawDate.trim())} are written month first or day first (${lineList(ambiguousLines)}).`,
-      action: `We read them ${fallbackWords}, as your settings say.`,
+      action: `We read them ${fallbackWords}, as your Customer Profile says.`,
       rows: ambiguousLines,
     });
   }
@@ -277,7 +277,8 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
       ...unreadable,
     ],
     dataRowCount,
-    unknownColumns: columns.unknown,
+    // Columns set aside in a clash are treated as unknown columns too (Spec: Columns).
+    unknownColumns: columns.extras.map((e) => displayName(header, e.index)),
     newestStatusDate,
   };
 }

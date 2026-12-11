@@ -188,6 +188,7 @@ describe('columns', () => {
     const r = parse(csv('Date,Candidate Name,Job Title,Status,Status Date', '2026-01-01,Ann Ng,Plumber,Offer Sent,2026-11-05'));
     expect(r.applications[0].statusDate).toBe('2026-11-05');
     expect(r.applications[0].extra).toEqual({ Date: '2026-01-01' });
+    expect(r.unknownColumns).toEqual(['Date']);
     const entry = r.dataCheck.find((e) => e.message.includes('"Date"'));
     expect(entry).toBeDefined();
     expect(entry!.message).toContain('"Status Date"');
@@ -200,6 +201,7 @@ describe('columns', () => {
     expect(unknown).toHaveLength(1);
     expect(unknown[0].message).toContain('"Notes"');
     expect(unknown[0].message).toContain('"Date"');
+    expect(r.unknownColumns).toEqual(['Date', 'Notes']);
     expectPlainEnglish(r);
   });
 
@@ -335,6 +337,8 @@ describe('dates', () => {
     });
     expect(dmy.applications[0].statusDate).toBe('2026-04-03');
     expect(entries(dmy, 'date-order-assumed')[0].message).toContain('day');
+    expect(entries(dmy, 'date-order-assumed')[0].action).toContain('Customer Profile');
+    expect(entries(dmy, 'date-order-assumed')[0].action).not.toMatch(/settings/i);
   });
 
   it('reads each date by whichever order works when the file mixes both, and notes it', () => {
