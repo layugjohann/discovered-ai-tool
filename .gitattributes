@@ -1,0 +1,2 @@
+# Fixtures are test evidence: keep their bytes (BOM, CRLF, missing final newlines) exactly as written.
+src/core/fixtures/*.csv -text

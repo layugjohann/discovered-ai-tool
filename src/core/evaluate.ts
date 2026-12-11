@@ -158,7 +158,9 @@ function evaluationChecks(
   for (const { display, apps } of unknownStatuses.values()) {
     entries.push({
       kind: 'unknown-status',
-      message: `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} the status "${display}", which this tool doesn't know.`,
+      message: display.trim()
+        ? `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} the status "${display}", which this tool doesn't know.`
+        : `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} no Status.`,
       action: 'Counted, but not put on any Stuck List. Check these by hand.',
       rows: linesOf(apps),
     });

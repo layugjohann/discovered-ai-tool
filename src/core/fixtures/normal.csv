@@ -1,0 +1,15 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Ada Stone,ada.stone@example.com,Plumber,Mike Torres,New candidate,2026-11-22,71
+Ben Park,ben.park@example.com,Plumber,Mike Torres,New candidate,2026-11-23,64
+Cal Reed,cal.reed@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-20,
+Dee Moss,dee.moss@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-25,
+Eve Hart,eve.hart@example.com,Plumber,Mike Torres,Assessment Completed,2026-11-26,88
+Fin Cole,fin.cole@example.com,Plumber,Mike Torres,Assessment Completed,2026-11-27,90
+Gus Lane,gus.lane@example.com,Office Assistant,Dana Wu,Interview Requested,2026-11-25,77
+Hal Ford,hal.ford@example.com,Office Assistant,Dana Wu,Interview Requested,2026-11-28,81
+Ivy Nash,ivy.nash@example.com,Plumber,Mike Torres,Interview Scheduled,2026-11-15,93
+Jo Webb,jo.webb@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-24,69
+Kim Rowe,kim.rowe@example.com,Office Assistant,Dana Wu,Offer Sent,2026-11-01,95
+Lou Bell,lou.bell@example.com,Plumber,Mike Torres,Offer Sent,2026-11-29,84
+Max Gray,max.gray@example.com,Plumber,Mike Torres,Rejected,2026-10-01,40
+Ned Shaw,ned.shaw@example.com,Office Assistant,Dana Wu,Rejected,2026-11-30,52
