@@ -13,7 +13,7 @@ Spec: .scratch/stuck-candidates/spec.md
 
 **Checklist:**
 
-- [ ] `npm install`, `npm test` (runs once, no watch) and `npm run build` (typecheck + Vite build) all succeed from a clean clone. These are the Gate commands.
+- [ ] `package-lock.json` is committed, and the Gate commands `npm ci --no-audit --no-fund`, `npm test` (runs once, no watch) and `npm run build` (typecheck + Vite build) all succeed from a clean clone.
 - [ ] `npm run build` emits a single self-contained `dist/stuck-candidates.html` (via `vite-plugin-singlefile`) that shows the placeholder when opened from `file://`.
 - [ ] `src/core/types.ts` matches the Spec's contracts exactly.
 - [ ] `src/core/` imports nothing from React, the DOM, or `src/app/`.
