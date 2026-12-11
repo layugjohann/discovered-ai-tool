@@ -185,6 +185,10 @@ describe('App', () => {
     await user.click(within(dana).getByRole('button', { name: 'Copy email text' }));
     await waitFor(() => expect(within(dana).getByText(/Copied/)).toBeTruthy());
     expect(writeText.mock.calls[0][0]).toMatch(/^Hi Dana,/);
+
+    // The copied text no longer matches once the As-of Date changes, so the message goes away.
+    await user.click(screen.getByRole('button', { name: 'Use today instead' }));
+    expect(within(dana).queryByText(/Copied/)).toBeNull();
   });
 
   it('the drop zone is focusable and opens the file chooser from the keyboard', async () => {

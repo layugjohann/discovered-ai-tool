@@ -16,7 +16,8 @@ export const buttonClass =
 export default function ManagerCard({ list, asOfDate, email, onEmailChange }: Props) {
   const emailId = useId();
   const warningId = useId();
-  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
+  // Remembers which text the last copy was for, so the message disappears once the draft changes.
+  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null);
   const firstName = list.hiringManager.split(' ')[0] || list.hiringManager;
   const blank = email.trim() === '';
 
@@ -25,9 +26,10 @@ export default function ManagerCard({ list, asOfDate, email, onEmailChange }: Pr
   const download = () => downloadFile(draftFileName(list.hiringManager, asOfDate), draft().eml, 'message/rfc822');
 
   const copy = async () => {
-    const d = draft();
-    setCopied((await copyText(d.text)) ? 'yes' : 'failed');
+    const { text } = draft();
+    setCopied({ text, ok: await copyText(text) });
   };
+  const copyResult = copied && copied.text === draft().text ? copied.ok : null;
 
   const counts = [
     list.items.length > 0 && `${list.items.length} stuck`,
@@ -73,8 +75,8 @@ export default function ManagerCard({ list, asOfDate, email, onEmailChange }: Pr
           Copy email text
         </button>
         <span role="status" className="text-sm text-slate-600">
-          {copied === 'yes' && 'Copied. Paste it into a new email.'}
-          {copied === 'failed' && "Couldn't copy. Use Download email draft instead."}
+          {copyResult === true && 'Copied. Paste it into a new email.'}
+          {copyResult === false && "Couldn't copy. Use Download email draft instead."}
         </span>
       </div>
     </article>
