@@ -17,3 +17,11 @@ If a test here shows that 02 or 03 got something wrong, fix the code and say wha
 - [ ] Per-fixture assertions on counts of stuck, undated and unassigned, and on which Data Check kinds appear.
 - [ ] The 10k file parses and evaluates in under 2 seconds, and the test logs the time.
 - [ ] Sample file with As-of Date `2026-11-30`: the expected Stuck List per manager and the Unassigned List are written as literals, **worked out by hand from the rules table**, with a comment showing the working for Tara Reyes, Lena Lee and Pia Lee.
+
+**Checklist: fixes from the review of PRs #2 and #3** (test-first: add a test that fails, then fix the code)
+
+- [ ] The `unknown-column` action says what was done once. Today, when a file has both an unknown column and rows with extra cells, it repeats itself ("We kept the values with each application… We kept the extra values with that application…").
+- [ ] The `future-date` message writes the As-of Date like every other message ("30 Nov 2026"), not as `2026-11-30`.
+- [ ] When conflicting rows are merged, the losing row's extra values are either kept or the Data Check says they were dropped. No message may claim values were kept when they were not.
+- [ ] The `missing-email` action uses glossary words: "two different Candidates with the same name", not "people".
+- [ ] An Assessment Score that can't be read is mentioned in the Data Check rather than silently becoming empty. There is no Data Check kind for it, so use the closest existing kind and say which one and why in your summary (do not add a kind to `types.ts`). If no existing kind fits honestly, leave the code as it is and raise it as a Spec disagreement instead.
