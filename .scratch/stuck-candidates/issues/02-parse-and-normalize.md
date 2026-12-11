@@ -1,6 +1,6 @@
 # 02: Parse and normalize the Export, with the Data Check
 
-Status: ready-for-agent
+Status: needs-info
 Blocked by: 01
 Spec: .scratch/stuck-candidates/spec.md
 
@@ -10,7 +10,7 @@ Spec: .scratch/stuck-candidates/spec.md
 
 - [ ] The sample `docs/samples/sample_export.csv` parses: a test pins the number of Applications and the set of Data Check kinds.
 - [ ] Columns are matched by alias in any order, ignoring case, spacing and punctuation. Unknown columns are kept in `extra` and reported once as `unknown-column`.
-- [ ] A missing required column gives `missing-required-column` and no Applications.
+- [ ] A missing required column gives one `missing-required-column` entry whose `rows` lists every data line, and no Applications.
 - [ ] `''`, whitespace only, and header only each give `empty-file` and never throw.
 - [ ] A BOM, `\r\n` line endings, and quoted fields with commas and newlines are handled.
 - [ ] Blank rows are dropped and reported as `blank-row` with their line numbers.
@@ -22,6 +22,27 @@ Spec: .scratch/stuck-candidates/spec.md
 - [ ] A missing email falls back to the name for `candidateKey`, with a `missing-email` entry.
 - [ ] `sourceRows` and entry `rows` are 1-based CSV line numbers (header = 1), correct even with quoted multi-line fields.
 - [ ] When several columns match the same field (e.g. both "Status Date" and "Date"), the one whose alias comes first in the profile wins; the others are kept in `extra` and reported in the Data Check.
-- [ ] `src/core/boundary.test.ts` checks every file under `src/core/`, including subfolders such as `src/core/parse/`, and ignores comments.
-- [ ] Accounting test on the sample: every data line appears in exactly one Application's `sourceRows` or one `blank-row` entry.
+- [ ] A row with more cells than there are headings keeps the extra values in `extra` under keys that cannot clash with a real (or blank) heading, and the lines are named in the Data Check (`unknown-column`).
+- [ ] `src/core/boundary.test.ts` checks every file under `src/core/`, including subfolders such as `src/core/parse/`, and ignores comments. It fails on `Date.now()`, on `new Date()` with no argument, and on importing React, the DOM or `src/app/` by `import` or `require`.
+- [ ] Accounting test on the sample and on a missing-required-column file: every data line appears in exactly one of an Application's `sourceRows`, a `blank-row` entry, or the `missing-required-column` entry.
 - [ ] Every Data Check message reads as plain English for a non-technical office manager: no "null", "parse", "row index". Example: "2 rows were exact copies of each other (lines 5 and 47). We kept one."
+
+## Comments
+
+Usage: Implementer 40 input, 38,486 output, 67,942 cache creation, 1,124,435 cache read; Review Session 22 input, 12,691 output, 55,132 cache creation, 609,823 cache read.
+
+**Review Session: Non-critical Findings**
+
+- boundary.test.ts says 'never reads the clock' but only checks Date.now, not argument-less new Date() (also banned by the Must Rule), and does not check require() imports.
+- Extra cells beyond the header go into extra as 'Column N' without a Data Check mention, and that key can collide with a blank-header 'Column N' key.
+- conflicting-rows action names the winning variant's lastLine, while missing-status-date/unreadable-date use kept.line (its first line); harmless but inconsistent.
+- An unreadable date on a row that lost a conflict gets no unreadable-date entry; it is only described inside the conflicting-rows message.
+- parseExport is long; the Data Check entry builders (missing-email, multiple-jobs, date entries) could be split into their own functions.
+
+**Review Session: Spec disagreement (not acted on)**
+
+- When a required column is missing, the Spec requires 'no Applications', but the accounting invariant requires every data line to be in an Application's sourceRows or a blank-row entry; both cannot hold. The code reports a file-level missing-required-column entry with rows: [], so nothing is dropped silently, but the invariant as written fails for that case.
+
+**Spec disagreement resolved (2026-12-11)**
+
+- Spec and checklist updated: the `missing-required-column` entry lists every data line in `rows`, and the accounting invariant now counts that entry. Also added: extra cells beyond the headings are reported, and the boundary test covers `new Date()` and `require`. Branch rebased onto `main` (now includes the coding standards).

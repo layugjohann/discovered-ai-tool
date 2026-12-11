@@ -112,7 +112,7 @@ export interface EmailDraft {
   subject: string;
   text: string;
   html: string;
-  eml: string;                   // RFC 5322 message with X-Unsent: 1, ready to open in Outlook/Apple Mail
+  eml: string;                   // unsent draft (X-Unsent: 1) for Outlook; no Date/From headers, the mail client adds them
 }
 ```
 
@@ -127,7 +127,7 @@ defaultProfile: CustomerProfile
 
 ## Behaviour (decided; see definition-of-done for the rules table)
 
-- **Columns**: matched by alias, any order. Unknown columns → kept in `extra`, one `unknown-column` entry. Missing required column → `missing-required-column`, no Applications.
+- **Columns**: matched by alias, any order. Unknown columns → kept in `extra`, one `unknown-column` entry. Several columns matching one field → the first alias in the profile wins; the others are treated as unknown columns. A row with more cells than there are headings → the extra values are kept in `extra` and reported (as `unknown-column`, naming the lines). Missing required column → one `missing-required-column` entry whose `rows` lists every data line, and no Applications.
 - **Empty file** (0 bytes, whitespace only, or header only) → `empty-file` entry, empty Report, no crash.
 - **Blank rows** → dropped with a `blank-row` entry listing line numbers.
 - **Dates**: accept `YYYY-MM-DD`, `D Mon YYYY` / `D Month YYYY`, `M/D/YYYY` or `D/M/YYYY`. Slash order decided once per file: any first part > 12 → DMY; any second part > 12 → MDY; both seen → each date parsed by whichever order is valid, and noted; neither → profile `dateOrder`, with a `date-order-assumed` entry. Unreadable → `statusDate: null` + `unreadable-date`. Dates after the As-of Date → `future-date` entry (still evaluated with Days Stuck 0).
@@ -135,7 +135,8 @@ defaultProfile: CustomerProfile
 - **Evaluation**: status not in profile → `unknown-status` outcome + entry, never Stuck, never dropped. Closed → `closed`. Open + no date → `undated`. Open + days > threshold → `stuck`. Else `on-track`. Days Stuck = whole days from Status Date to As-of Date (UTC date arithmetic).
 - **Assignment**: Application with no Hiring Manager (after overrides) → Unassigned List + `missing-hiring-manager` entry.
 - **Stale export**: newest Status Date more than 7 days before the As-of Date → `stale-export` entry (UI decides whether to show a banner; core only reports).
-- **Accounting invariant**: every data line number appears in exactly one Application's `sourceRows` or in exactly one `blank-row` entry; and `sum(outcomes) === applications.length`. A test enforces this on every fixture.
+- **Accounting invariant**: every data line number appears in exactly one of: an Application's `sourceRows`, a `blank-row` entry, or the `missing-required-column` entry. And `sum(outcomes) === applications.length`. A test enforces this on every fixture.
+- **Email draft**: `eml` is a draft, not a sent message. It has `X-Unsent: 1` so Outlook opens it ready to edit and send, and it leaves out `Date` and `From`, which the mail client fills in (core cannot read the clock or know the sender). Apple Mail ignores `X-Unsent` and opens the file as a received message; the UI's **Copy email text** button is the fallback there, and the README says so.
 - **Scale**: 10,000-row file parses and evaluates in under 2 seconds in Vitest on a laptop.
 
 ## Out of scope (first version)

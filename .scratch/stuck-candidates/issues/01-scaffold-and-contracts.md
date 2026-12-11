@@ -1,6 +1,6 @@
 # 01: Scaffold and contracts
 
-Status: awaiting-merge
+Status: done
 Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/1
 Blocked by: None
 Spec: .scratch/stuck-candidates/spec.md

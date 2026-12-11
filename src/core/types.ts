@@ -91,5 +91,5 @@ export interface EmailDraft {
   subject: string;
   text: string;
   html: string;
-  eml: string;                   // RFC 5322 message with X-Unsent: 1, ready to open in Outlook/Apple Mail
+  eml: string;                   // unsent draft (X-Unsent: 1) for Outlook; no Date/From headers, the mail client adds them
 }
