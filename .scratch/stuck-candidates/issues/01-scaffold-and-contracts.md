@@ -1,6 +1,6 @@
 # 01: Scaffold and contracts
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Spec: .scratch/stuck-candidates/spec.md
 
@@ -21,3 +21,18 @@ Spec: .scratch/stuck-candidates/spec.md
 - [ ] The stubs contain no logic beyond throwing, and no test calls them.
 - [ ] `README.md` stub lists `npm install`, `npm test`, `npm run dev`, `npm run build`.
 - [ ] `.gitignore` covers `node_modules/`, `.DS_Store`, and the sandcastle-pro entries already present.
+
+## Comments
+
+Usage: Implementer 20 input, 6,808 output, 25,014 cache creation, 298,066 cache read; Review Session 12 input, 2,632 output, 62,616 cache creation, 377,802 cache read.
+
+**Review Session: Non-critical Findings**
+
+- vite.config.ts uses __dirname; Vite warns that its future native config loader won't support it and suggests import.meta.dirname.
+- tsconfig.json loads Node types for the whole project, including src/core, so the typecheck won't catch Node-only code in core. A separate tsconfig for tests and config files would fix that.
+- profile.test.ts reads the sample Export's Status column by the literal header 'Status' instead of the profile's aliases, and has its own normalize helper that will duplicate the matching logic parsing adds later.
+- boundary.test.ts only checks files directly inside src/core, not subfolders, and searches the whole file text, so 'document', 'window' or 'Date.now' in a comment would fail the test.
+
+**Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-01-2026-12-11T10-42-16-142Z.log`).
+
+Usage: Body writer 2 input, 1,356 output, 58,058 cache creation, 12,003 cache read.
