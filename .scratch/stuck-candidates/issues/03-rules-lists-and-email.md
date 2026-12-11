@@ -1,7 +1,9 @@
 # 03: Stuck rules, Stuck Lists, Unassigned List, email drafts
 
-Status: ready-for-agent
+Status: awaiting-merge
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/3
 Blocked by: 01
+Stacked on: issue/02-parse-and-normalize
 Spec: .scratch/stuck-candidates/spec.md
 
 **What to build:** `evaluate(parsed, profile, opts): Report` in `src/core/evaluate.ts` and `renderEmail(list, opts): EmailDraft` in `src/core/email.ts`, following the Spec and the rules table in `docs/definition-of-done.md`. Work test-first. Build `ParseResult` objects by hand in tests, so these tests don't depend on the parser. Do not change `src/core/types.ts`.
@@ -42,3 +44,18 @@ Usage: Implementer 36 input, 25,399 output, 48,768 cache creation, 752,143 cache
 **Spec disagreement resolved (2026-12-11)**
 
 - "Valid RFC 5322" dropped. `eml` is an unsent draft with no `Date:` or `From:`; the mail client adds them. Spec, checklist and the comment in `types.ts` updated. Branch rebased onto `main`.
+
+Usage: Implementer 26 input, 6,386 output, 36,752 cache creation, 480,790 cache read; Review Session 12 input, 4,165 output, 41,450 cache creation, 263,685 cache read.
+
+**Review Session: Non-critical Findings**
+
+- renderEmail is one long function; building the text body, the HTML body and the header values could be split into helpers.
+- The To: header in the eml is not RFC 2047/6532-encoded, so a non-ASCII (internationalized) address would put raw UTF-8 in the header; only the Subject is encoded.
+
+**Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-03-2026-12-11T11-53-12-431Z.log`).
+
+Usage: Body writer 2 input, 1,454 output, 33,943 cache creation, 12,003 cache read.
+
+**Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/3
+
+Stacked on Base Issue 02: this Pull Request targets `issue/02-parse-and-normalize`, the branch of https://github.com/layugjohann/discovered-ai-tool/pull/2. Merge that Pull Request first.
