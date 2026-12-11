@@ -1,6 +1,7 @@
 # 01: Scaffold and contracts
 
-Status: in-progress
+Status: awaiting-merge
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/1
 Blocked by: None
 Spec: .scratch/stuck-candidates/spec.md
 
@@ -36,3 +37,5 @@ Usage: Implementer 20 input, 6,808 output, 25,014 cache creation, 298,066 cache 
 **Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-01-2026-12-11T10-42-16-142Z.log`).
 
 Usage: Body writer 2 input, 1,356 output, 58,058 cache creation, 12,003 cache read.
+
+**Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/1
