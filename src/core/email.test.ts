@@ -85,6 +85,14 @@ describe('renderEmail', () => {
     expect(text).not.toMatch(/\b(null|undefined|threshold|status date)\b/i);
   });
 
+  it('says "this candidate" when one Candidate is stuck on several jobs', () => {
+    const list = mikeTorresList();
+    const rosa = list.items.filter((i) => i.application.candidateName === 'Rosa Lopez');
+    expect(rosa).toHaveLength(2);
+    const { text } = renderEmail({ ...list, items: rosa, undated: [] }, { asOfDate: AS_OF, to: null });
+    expect(text).toContain('This candidate has been waiting too long');
+  });
+
   it('leaves out the undated section when nothing is undated', () => {
     const list = mikeTorresList();
     const draft = renderEmail({ ...list, undated: [] }, { asOfDate: AS_OF, to: null });

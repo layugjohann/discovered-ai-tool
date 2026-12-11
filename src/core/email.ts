@@ -51,10 +51,9 @@ export function renderEmail(
 
   const stuck = byCandidate(list.items);
   const undated = byCandidate(list.undated);
-  const count = list.items.length;
   const intro =
-    count > 0
-      ? `${count === 1 ? 'This candidate has' : 'These candidates have'} been waiting too long for a next step (as of ${formatLongDate(opts.asOfDate)}).`
+    stuck.length > 0
+      ? `${stuck.length === 1 ? 'This candidate has' : 'These candidates have'} been waiting too long for a next step (as of ${formatLongDate(opts.asOfDate)}).`
       : `No candidates are overdue this week, but some have no date recorded (as of ${formatLongDate(opts.asOfDate)}).`;
   const undatedHeading = 'Check these: no date recorded';
   const undatedIntro = "We can't tell how long these have been waiting. Please check whether they need action.";
