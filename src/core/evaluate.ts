@@ -4,6 +4,7 @@ import type {
   CustomerProfile,
   DataCheckEntry,
   EvaluateOptions,
+  IsoDate,
   Outcome,
   ParseResult,
   Report,
@@ -33,76 +34,94 @@ interface Bucket {
   undated: StuckItem[];
 }
 
-export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: EvaluateOptions): Report {
-  const { asOfDate } = opts;
+/** Applications grouped by a normalized key, remembering the first-seen spelling. */
+type Groups = Map<string, { display: string; apps: Application[] }>;
 
-  const rules = new Map<string, StatusRule>();
-  for (const [status, rule] of Object.entries(profile.statuses)) rules.set(normalize(status), rule);
+function addToGroup(groups: Groups, display: string, app: Application): void {
+  const key = normalize(display);
+  const group = groups.get(key) ?? { display, apps: [] };
+  group.apps.push(app);
+  groups.set(key, group);
+}
 
-  const overrides = new Map<string, string>();
-  for (const [job, manager] of Object.entries(opts.jobManagerOverrides ?? {})) {
-    if (manager.trim()) overrides.set(normalize(job), manager.trim());
-  }
+type Classified =
+  | { outcome: 'unknown-status' | 'closed' | 'on-track' }
+  | { outcome: 'stuck' | 'undated'; item: StuckItem };
 
-  const outcomes: Record<Outcome, number> = { stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0 };
-  const buckets = new Map<string, Bucket>();
-  const unassigned: Bucket = { displayName: '', items: [], undated: [] };
-  const unknownStatuses = new Map<string, { display: string; apps: Application[] }>();
-  const noManagerByJob = new Map<string, { display: string; apps: Application[] }>();
-  const futureDated: Application[] = [];
+/** Days Stuck for an Application: null when undated, never below 0. */
+function daysStuckOf(app: Application, asOfDate: IsoDate): number | null {
+  return app.statusDate === null ? null : Math.max(0, daysBetween(app.statusDate, asOfDate));
+}
 
-  for (const app of parsed.applications) {
-    const hiringManager = app.hiringManager?.trim() || overrides.get(normalize(app.jobTitle)) || null;
-    if (hiringManager === null) {
-      const key = normalize(app.jobTitle);
-      const group = noManagerByJob.get(key) ?? { display: app.jobTitle, apps: [] };
-      group.apps.push(app);
-      noManagerByJob.set(key, group);
-    }
-
-    let daysStuck: number | null = null;
-    if (app.statusDate !== null) {
-      const days = daysBetween(app.statusDate, asOfDate);
-      if (days < 0) futureDated.push(app);
-      daysStuck = Math.max(0, days);
-    }
-
-    const rule = rules.get(normalize(app.status));
-    if (!rule) {
-      outcomes['unknown-status']++;
-      const key = normalize(app.status);
-      const group = unknownStatuses.get(key) ?? { display: app.status, apps: [] };
-      group.apps.push(app);
-      unknownStatuses.set(key, group);
-      continue;
-    }
-    if (rule.thresholdDays === null) {
-      outcomes.closed++;
-      continue;
-    }
-    if (daysStuck !== null && daysStuck <= rule.thresholdDays) {
-      outcomes['on-track']++;
-      continue;
-    }
-
-    const outcome = daysStuck === null ? 'undated' : 'stuck';
-    outcomes[outcome]++;
-    const item: StuckItem = {
+/** Apply the Status's rule to one Application. */
+function classify(app: Application, rule: StatusRule | undefined, daysStuck: number | null): Classified {
+  if (!rule) return { outcome: 'unknown-status' };
+  if (rule.thresholdDays === null) return { outcome: 'closed' };
+  if (daysStuck !== null && daysStuck <= rule.thresholdDays) return { outcome: 'on-track' };
+  const outcome = daysStuck === null ? 'undated' : 'stuck';
+  return {
+    outcome,
+    item: {
       application: app,
       outcome,
       reason: rule.reason,
       daysStuck,
       thresholdDays: rule.thresholdDays,
       nextAction: rule.nextAction,
-    };
+    },
+  };
+}
 
-    let bucket = unassigned;
-    if (hiringManager !== null) {
-      const key = normalize(hiringManager);
-      bucket = buckets.get(key) ?? { displayName: hiringManager, items: [], undated: [] };
-      buckets.set(key, bucket);
+/** The Export's Hiring Manager, else the override for the job, else null. */
+function hiringManagerOf(app: Application, overrides: Map<string, string>): string | null {
+  return app.hiringManager?.trim() || overrides.get(normalize(app.jobTitle)) || null;
+}
+
+function bucketFor(buckets: Map<string, Bucket>, unassigned: Bucket, hiringManager: string | null): Bucket {
+  if (hiringManager === null) return unassigned;
+  const key = normalize(hiringManager);
+  let bucket = buckets.get(key);
+  if (!bucket) {
+    bucket = { displayName: hiringManager, items: [], undated: [] };
+    buckets.set(key, bucket);
+  }
+  return bucket;
+}
+
+function normalizedMap(record: Record<string, string> | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const [job, manager] of Object.entries(record ?? {})) {
+    if (manager.trim()) map.set(normalize(job), manager.trim());
+  }
+  return map;
+}
+
+export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: EvaluateOptions): Report {
+  const { asOfDate } = opts;
+
+  const rules = new Map<string, StatusRule>();
+  for (const [status, rule] of Object.entries(profile.statuses)) rules.set(normalize(status), rule);
+  const overrides = normalizedMap(opts.jobManagerOverrides);
+
+  const outcomes: Record<Outcome, number> = { stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0 };
+  const buckets = new Map<string, Bucket>();
+  const unassigned: Bucket = { displayName: '', items: [], undated: [] };
+  const unknownStatuses: Groups = new Map();
+  const noManagerByJob: Groups = new Map();
+  const futureDated: Application[] = [];
+
+  for (const app of parsed.applications) {
+    const hiringManager = hiringManagerOf(app, overrides);
+    if (hiringManager === null) addToGroup(noManagerByJob, app.jobTitle, app);
+    if (app.statusDate !== null && daysBetween(app.statusDate, asOfDate) < 0) futureDated.push(app);
+
+    const result = classify(app, rules.get(normalize(app.status)), daysStuckOf(app, asOfDate));
+    outcomes[result.outcome]++;
+    if (result.outcome === 'unknown-status') addToGroup(unknownStatuses, app.status, app);
+    if ('item' in result) {
+      const bucket = bucketFor(buckets, unassigned, hiringManager);
+      (result.outcome === 'stuck' ? bucket.items : bucket.undated).push(result.item);
     }
-    (outcome === 'stuck' ? bucket.items : bucket.undated).push(item);
   }
 
   const stuckLists: StuckList[] = [...buckets.values()]
@@ -128,9 +147,9 @@ export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: Ev
 
 function evaluationChecks(
   parsed: ParseResult,
-  asOfDate: string,
-  unknownStatuses: Map<string, { display: string; apps: Application[] }>,
-  noManagerByJob: Map<string, { display: string; apps: Application[] }>,
+  asOfDate: IsoDate,
+  unknownStatuses: Groups,
+  noManagerByJob: Groups,
   futureDated: Application[],
 ): DataCheckEntry[] {
   const entries: DataCheckEntry[] = [];

@@ -121,7 +121,7 @@ function candidateLine(c: CandidateGroup): string {
   return c.email ? `${oneLine(c.name)} (${oneLine(c.email)})` : oneLine(c.name);
 }
 
-// ---------- RFC 5322 / MIME ----------
+// ---------- Unsent .eml draft (MIME; no Date/From, the mail client adds them) ----------
 
 function buildEml(to: string | null, subject: string, text: string, html: string): string {
   const headers = ['X-Unsent: 1'];

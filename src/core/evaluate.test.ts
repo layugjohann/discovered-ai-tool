@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultProfile, evaluate } from './index';
 import type { DataCheckEntry, Report } from './index';
-import { app, parsed, sumOutcomes } from './testHelpers';
+import { app, parsed, sumOutcomes } from '../test/fakeParseResult';
 
 const AS_OF = '2026-11-30';
 

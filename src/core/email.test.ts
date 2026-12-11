@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProfile, evaluate, renderEmail } from './index';
 import type { Application, StuckList } from './index';
-import { app, parsed } from './testHelpers';
+import { app, parsed } from '../test/fakeParseResult';
 
 const AS_OF = '2026-11-30';
 
@@ -168,6 +168,13 @@ describe('renderEmail', () => {
       const draft = renderEmail(mikeTorresList(), { asOfDate: AS_OF, to: null });
       expect(draft.to).toBeNull();
       expect(draft.eml.split('\r\n\r\n')[0]).not.toMatch(/^To:/im);
+    });
+
+    it('is a draft: no Date: or From: header (the mail client adds them)', () => {
+      const draft = renderEmail(mikeTorresList(), { asOfDate: AS_OF, to: 'mike.torres@example.com', fromName: 'Pat' });
+      const head = draft.eml.split('\r\n\r\n')[0];
+      expect(head).not.toMatch(/^Date:/im);
+      expect(head).not.toMatch(/^From:/im);
     });
 
     it('cannot be given extra headers through line breaks in Export values', () => {

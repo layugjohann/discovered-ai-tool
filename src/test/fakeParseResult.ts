@@ -1,4 +1,5 @@
-import type { Application, ParseResult, Report } from './index';
+/** Test-only: hand-built Applications and ParseResults. Not part of src/core and not exported. */
+import type { Application, ParseResult, Report } from '../core/index';
 
 let nextLine = 2;
 
