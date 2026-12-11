@@ -1,0 +1,5 @@
+# sandcastle-pro
+.sandcastle/.env
+.sandcastle/logs/
+.sandcastle/worktrees/
+.DS_Store

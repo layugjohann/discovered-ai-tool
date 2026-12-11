@@ -1,0 +1,10 @@
+{
+  "gate": [
+    "npm ci --no-audit --no-fund",
+    "npm test",
+    "npm run build"
+  ],
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "sandbox": "native"
+}

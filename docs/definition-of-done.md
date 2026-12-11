@@ -1,0 +1,50 @@
+# Definition of "done" (written before building)
+
+_Written 2026-12-11, before any code. Terms are defined in [GLOSSARY.md](../GLOSSARY.md)._
+
+## The real problem
+
+The Office Manager spends two hours every Monday turning an Export into per-Hiring-Manager lists. The job isn't "find stuck rows". It's **making sure no candidate gets forgotten, and getting each Hiring Manager a list they'll act on.** So the tool has to be trustworthy (it never silently drops someone) and the output has to be ready to send (the right person, a reason, a next action).
+
+## What "Stuck" means
+
+An Application is **Stuck** when it has stayed in an open Status for longer than that Status's Threshold, counted up to the As-of Date:
+
+| Status | Threshold | Next Action |
+|---|---|---|
+| New candidate | 7 days | Review the application and send the assessment |
+| Send Assessment | 7 days | Check the assessment was sent; resend or nudge the candidate |
+| Assessment Completed | **3 days** | Call the candidate |
+| Interview Requested | **3 days** | Call them to book an interview time |
+| Interview Scheduled | 7 days | Record the interview outcome: offer or reject |
+| Offer Sent | 7 days | Follow up on the offer |
+| Rejected | never (Closed Status) | — |
+
+The two cases the customer named ("finished the assessment, nobody called" and "invited to interview, never booked") get a shorter Threshold. Everything else uses the customer's own "more than a week". Each Application gets one reason and one Next Action.
+
+## Done means
+
+1. The Office Manager opens one page, drops in the Export, and gets **one email draft per Hiring Manager**. Each draft lists that manager's Stuck Applications with the reason, Days Stuck and Next Action, and is ready to send.
+2. **Every row is accounted for.** Each one ends up in a Stuck List, the Unassigned List, the Data Check, or the "not stuck" count. A test checks this.
+3. Messy input is handled and **explained in plain English** in the Data Check: no Hiring Manager, no Status Date, mixed date formats, duplicate rows, the same Candidate on several jobs, columns in a different order or unseen columns, an empty file, and 10,000+ rows.
+4. It runs with no install (a link or a double-clicked HTML file), and reviewers can build it from source in under 10 minutes.
+5. Candidate data never leaves the Office Manager's computer.
+
+## Assumptions (pending answers from the Discovered Reviewer)
+
+- When rows for the same Application conflict, the newest Status Date wins and the conflict goes into the Data Check.
+- Slash dates are month/day unless the file proves otherwise.
+- The As-of Date defaults to the newest Status Date in the Export.
+- Hiring Manager emails are entered once by the Office Manager and remembered in the browser.
+
+## Questions for the customer / Discovered Reviewer (sent 2026-12-11)
+
+1. Is the Export one row per Application (current Status only), or a log of status changes? (Tara Reyes appears as Offer Sent on 24 Nov, then New candidate on 30 Nov.)
+2. What does the Export cover? The sample runs 10 to 30 Nov, not one week. If only new applicants are included, long-stuck candidates drop out.
+3. Does "Send Assessment" mean *we still need to send it* or *sent, waiting on the candidate*?
+4. Is the Status Date when the Status changed, or the date of the event (for example, the interview date)?
+5. Should the two named cases use a shorter Threshold than a week? (We assume 3 days.)
+6. Can the Export include Hiring Manager emails, or should the Office Manager keep a list?
+7. Who manages Electrician roles? Every Electrician row has no Hiring Manager.
+8. Are there other Closed Statuses (Hired, Withdrawn) not seen in the sample?
+9. When Assessment Score and Status disagree, which should be trusted?
