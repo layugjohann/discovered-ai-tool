@@ -1,6 +1,6 @@
 # 03: Stuck rules, Stuck Lists, Unassigned List, email drafts
 
-Status: needs-info
+Status: ready-for-agent
 Blocked by: 01
 Spec: .scratch/stuck-candidates/spec.md
 
