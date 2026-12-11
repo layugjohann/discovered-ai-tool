@@ -1,6 +1,7 @@
 # 03: Stuck rules, Stuck Lists, Unassigned List, email drafts
 
-Status: in-progress
+Status: awaiting-merge
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/3
 Blocked by: 01
 Stacked on: issue/02-parse-and-normalize
 Spec: .scratch/stuck-candidates/spec.md
@@ -54,3 +55,7 @@ Usage: Implementer 26 input, 6,386 output, 36,752 cache creation, 480,790 cache 
 **Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-03-2026-12-11T11-53-12-431Z.log`).
 
 Usage: Body writer 2 input, 1,454 output, 33,943 cache creation, 12,003 cache read.
+
+**Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/3
+
+Stacked on Base Issue 02: this Pull Request targets `issue/02-parse-and-normalize`, the branch of https://github.com/layugjohann/discovered-ai-tool/pull/2. Merge that Pull Request first.
