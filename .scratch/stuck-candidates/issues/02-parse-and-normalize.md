@@ -1,6 +1,6 @@
 # 02: Parse and normalize the Export, with the Data Check
 
-Status: needs-info
+Status: ready-for-agent
 Blocked by: 01
 Spec: .scratch/stuck-candidates/spec.md
 
