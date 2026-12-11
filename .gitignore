@@ -3,3 +3,6 @@
 .sandcastle/logs/
 .sandcastle/worktrees/
 .DS_Store
+node_modules/
+dist/
+*.tsbuildinfo

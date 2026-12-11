@@ -1,0 +1,51 @@
+{
+  "name": "Default",
+  "columns": {
+    "candidateName": ["Candidate Name", "Name", "Candidate", "Full Name", "Applicant Name"],
+    "email": ["Email", "Email Address", "E-mail", "Candidate Email"],
+    "jobTitle": ["Job Title", "Job", "Position", "Role", "Job Name"],
+    "hiringManager": ["Hiring Manager", "Manager", "Hiring Manager Name", "Owner"],
+    "status": ["Status", "Stage", "Current Status", "Application Status"],
+    "statusDate": ["Status Date", "Last Updated", "Date", "Status Changed", "Updated"],
+    "assessmentScore": ["Assessment Score", "Score", "Assessment"]
+  },
+  "requiredColumns": ["candidateName", "jobTitle", "status"],
+  "dateOrder": "MDY",
+  "statuses": {
+    "New candidate": {
+      "thresholdDays": 7,
+      "reason": "New application has not been reviewed",
+      "nextAction": "Review the application and send the assessment"
+    },
+    "Send Assessment": {
+      "thresholdDays": 7,
+      "reason": "Assessment has not been completed",
+      "nextAction": "Check the assessment was sent; resend or nudge the candidate"
+    },
+    "Assessment Completed": {
+      "thresholdDays": 3,
+      "reason": "Finished the assessment, nobody has called",
+      "nextAction": "Call the candidate"
+    },
+    "Interview Requested": {
+      "thresholdDays": 3,
+      "reason": "Invited to interview, never booked",
+      "nextAction": "Call them to book an interview time"
+    },
+    "Interview Scheduled": {
+      "thresholdDays": 7,
+      "reason": "Interviewed, no decision recorded",
+      "nextAction": "Record the interview outcome: offer or reject"
+    },
+    "Offer Sent": {
+      "thresholdDays": 7,
+      "reason": "Offer sent, no answer recorded",
+      "nextAction": "Follow up on the offer"
+    },
+    "Rejected": {
+      "thresholdDays": null,
+      "reason": "Application closed",
+      "nextAction": "No action needed"
+    }
+  }
+}
