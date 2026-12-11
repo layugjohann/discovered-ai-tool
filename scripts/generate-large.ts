@@ -1,6 +1,6 @@
 // Deterministically generates src/core/fixtures/large.csv: 12,000 data lines of fake applications
 // (example.com emails) with mixed date formats and about 2% messiness.
-// Run: npm run generate:large   (the e2e test checks the committed file matches this output)
+// Run: npm run generate:large   (the file is not committed; the e2e test generates the same rows in memory)
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

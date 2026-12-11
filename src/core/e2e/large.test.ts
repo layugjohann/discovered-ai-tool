@@ -1,18 +1,15 @@
 // End-to-end at scale: 12,000 generated lines with mixed date formats and about 2% messiness.
-import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { generateLarge, LARGE_DATA_LINES, LARGE_PATH } from '../../../scripts/generate-large';
+import { generateLarge, LARGE_DATA_LINES } from '../../../scripts/generate-large';
 import { AS_OF, counts, expectAccounting, expectPlainEnglish, kindsOf, run } from './helpers';
 
-const generated = generateLarge();
-// large.csv is committed because it is under 2 MB; if it is ever removed, the test generates it.
-const text = existsSync(LARGE_PATH) ? readFileSync(LARGE_PATH, 'utf8') : generated;
+// large.csv is not committed (a 1 MB file swamps every diff); the rows are generated in memory.
+// `npm run generate:large` writes the same text to src/core/fixtures/large.csv for anyone who wants to open it.
+const text = generateLarge();
 
 describe('large.csv', () => {
-  it('is the generator output, under 2 MB, with 12,000 data lines', () => {
-    expect(text).toBe(generated);
-    expect(generateLarge()).toBe(generated); // deterministic
-    if (existsSync(LARGE_PATH)) expect(statSync(LARGE_PATH).size).toBeLessThan(2 * 1024 * 1024);
+  it('is deterministic, with 12,000 data lines', () => {
+    expect(generateLarge()).toBe(text);
     expect(text.split('\n').length - 2).toBe(LARGE_DATA_LINES); // minus the header and the final newline
   });
 
