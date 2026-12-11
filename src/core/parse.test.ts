@@ -14,12 +14,13 @@ const entries = (r: ParseResult, kind: DataCheckKind) => r.dataCheck.filter((e) 
 const byName = (r: ParseResult, name: string, job?: string) =>
   r.applications.filter((a) => a.candidateName === name && (job === undefined || a.jobTitle === job));
 
-/** Every data record line is in exactly one Application's sourceRows or one blank-row entry. */
+/** Every data line is in exactly one of: an Application's sourceRows, a blank-row entry, the missing-required-column entry. */
 function expectAccounting(r: ParseResult, dataLines: number[]) {
   const seen = new Map<number, number>();
   const add = (n: number) => seen.set(n, (seen.get(n) ?? 0) + 1);
   for (const a of r.applications) a.sourceRows.forEach(add);
   for (const e of entries(r, 'blank-row')) e.rows.forEach(add);
+  for (const e of entries(r, 'missing-required-column')) e.rows.forEach(add);
   expect([...seen.keys()].sort((a, b) => a - b)).toEqual(dataLines);
   for (const [line, count] of seen) expect(count, `line ${line}`).toBe(1);
 }
@@ -161,13 +162,25 @@ describe('columns', () => {
     expectPlainEnglish(r);
   });
 
-  it('rejects a file missing a required column with no Applications', () => {
-    const r = parse(csv('Candidate Name,Email,Status', 'Ann Ng,a@x.com,Offer Sent'));
+  it('rejects a file missing a required column with no Applications, listing every data line', () => {
+    const r = parse(csv('Candidate Name,Email,Status', 'Ann Ng,a@x.com,Offer Sent', 'Bo Li,"b@x.com",', '"Cy\nDo",c@x.com,Rejected'));
     expect(r.applications).toEqual([]);
-    const [entry] = entries(r, 'missing-required-column');
-    expect(entry.message).toContain('Job Title');
+    const missing = entries(r, 'missing-required-column');
+    expect(missing).toHaveLength(1);
+    expect(missing[0].message).toContain('Job Title');
+    expect(missing[0].rows).toEqual([2, 3, 4]);
     expect(r.dataCheck).toHaveLength(1);
-    expect(r.dataRowCount).toBe(1);
+    expect(r.dataRowCount).toBe(3);
+    expectAccounting(r, [2, 3, 4]);
+    expectPlainEnglish(r);
+  });
+
+  it('accounts for blank lines separately when a required column is missing', () => {
+    const r = parse(csv('Candidate Name,Email,Status', 'Ann Ng,a@x.com,Offer Sent', '', 'Bo Li,b@x.com,Rejected'));
+    expect(kinds(r)).toEqual(new Set(['missing-required-column', 'blank-row']));
+    expect(entries(r, 'missing-required-column')[0].rows).toEqual([2, 4]);
+    expect(entries(r, 'blank-row')[0].rows).toEqual([3]);
+    expectAccounting(r, [2, 3, 4]);
     expectPlainEnglish(r);
   });
 
@@ -259,10 +272,29 @@ describe('file format', () => {
     expectPlainEnglish(r);
   });
 
-  it('pads short rows and keeps surplus cells', () => {
-    const r = parse(csv('Candidate Name,Job Title,Status', 'Ann Ng,Plumber', 'Bo Li,Plumber,Rejected,surprise'));
+  it('pads short rows and keeps surplus cells, naming their lines in the Data Check', () => {
+    const r = parse(csv('Candidate Name,Job Title,Status', 'Ann Ng,Plumber', 'Bo Li,Plumber,Rejected,surprise', 'Cy Do,Plumber,Rejected,', 'Di Wu,Plumber,Rejected,x,y'));
     expect(r.applications[0].status).toBe('');
     expect(r.applications[1].extra).toEqual({ 'Column 4': 'surprise' });
+    expect(r.applications[2].extra).toEqual({});
+    expect(r.applications[3].extra).toEqual({ 'Column 4': 'x', 'Column 5': 'y' });
+    const unknown = entries(r, 'unknown-column');
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0].rows).toEqual([3, 5]);
+    expect(unknown[0].message).toContain('lines 3 and 5');
+    expectPlainEnglish(r);
+  });
+
+  it('keeps surplus cells under keys that cannot clash with a real or blank heading', () => {
+    const r = parse(csv('Candidate Name,Job Title,Status,,Column 6,column 7', 'Ann Ng,Plumber,Rejected,a,b,c,d,e'));
+    const extra = r.applications[0].extra;
+    expect(extra['Column 4']).toBe('a');
+    expect(extra['Column 6']).toBe('b');
+    expect(extra['column 7']).toBe('c');
+    expect(Object.keys(extra)).toHaveLength(5);
+    expect(Object.entries(extra).filter(([key]) => !['Column 4', 'Column 6', 'column 7'].includes(key)).map(([, v]) => v).sort()).toEqual(['d', 'e']);
+    expect(entries(r, 'unknown-column')).toHaveLength(1);
+    expect(entries(r, 'unknown-column')[0].rows).toEqual([2]);
   });
 });
 
