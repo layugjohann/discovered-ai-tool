@@ -5,40 +5,34 @@ Rules specific to this codebase. The Review Session checks every change against 
 the Preset layer (shipped with sandcastle-pro) and your Personal layer
 (~/.config/sandcastle-pro/CODING_STANDARDS.md). When rules conflict, this file wins.
 
-Write one rule per list item. Delete the headings you don't need, or add your own.
-Text inside HTML comments, like this one, is ignored.
-
 Breaking a rule in this file is a Non-critical Finding: it is logged on the Issue for you to decide.
 Only rules under the "## Must" heading at the bottom are fixed automatically.
 -->
 
 ## Naming
 
-<!--
-- Database tables are plural snake_case, e.g. `order_items`.
-- React components are PascalCase and live in a file of the same name.
--->
+- Use the terms in `GLOSSARY.md` in code, tests and UI text: Application (not row or record), Candidate, Hiring Manager, Stuck, Days Stuck, As-of Date, Data Check, Customer Profile.
 
 ## Structure
 
-<!--
-- HTTP handlers only parse input and call a service; business logic lives in `src/services/`.
-- No module in `src/domain/` imports from `src/infra/`.
--->
+- `src/app/` imports core only through `src/core/index.ts`.
+- `src/core/types.ts` matches the Spec's contracts; an Issue that needs to change one says so in its summary.
+- Thresholds, status names, column aliases and Next Action wording live only in `profiles/default.json`.
+- Dates in core are IsoDate strings (`YYYY-MM-DD`); never JS `Date` objects in contracts.
 
 ## Testing
 
-<!--
-- Every bug fix comes with a test that fails without the fix.
-- Tests use the in-memory store, never the real database.
--->
+- Test through the public functions in `src/core/index.ts`, not private helpers, unless a helper has tricky logic of its own.
+- Tests never use the real clock; they pass a fixed As-of Date.
+- Test data is fake: `example.com` emails and invented names.
+- Every Data Check kind a change can produce has a test that produces it.
+
+## Writing
+
+- Text the Office Manager or a Hiring Manager reads (UI, Data Check messages, emails) is plain English: no "null", "parse", "row index", "invalid", or stack traces.
 
 ## Must
 
-<!--
-Must Rules. Breaking one is a Critical Finding, which the Review Session fixes in the same pass,
-so it costs tokens on every Issue that breaks it. Keep this list short: only rules worth that cost.
-
-- Never log secrets, tokens or personal data.
-- Every database migration is reversible.
--->
+- `src/core/` never imports React, DOM APIs or `src/app/`, and never calls `Date.now()` or `new Date()` without an argument.
+- No row from the Export is dropped silently: every data line ends up in an Application or a Data Check entry.
+- The app makes no network calls; Export data never leaves the browser.

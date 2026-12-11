@@ -21,5 +21,7 @@ Spec: .scratch/stuck-candidates/spec.md
 - [ ] The same Candidate on several jobs stays as separate Applications, reported once as `multiple-jobs`.
 - [ ] A missing email falls back to the name for `candidateKey`, with a `missing-email` entry.
 - [ ] `sourceRows` and entry `rows` are 1-based CSV line numbers (header = 1), correct even with quoted multi-line fields.
+- [ ] When several columns match the same field (e.g. both "Status Date" and "Date"), the one whose alias comes first in the profile wins; the others are kept in `extra` and reported in the Data Check.
+- [ ] `src/core/boundary.test.ts` checks every file under `src/core/`, including subfolders such as `src/core/parse/`, and ignores comments.
 - [ ] Accounting test on the sample: every data line appears in exactly one Application's `sourceRows` or one `blank-row` entry.
 - [ ] Every Data Check message reads as plain English for a non-technical office manager: no "null", "parse", "row index". Example: "2 rows were exact copies of each other (lines 5 and 47). We kept one."
