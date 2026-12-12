@@ -8,7 +8,7 @@ Spec: .scratch/stuck-candidates/spec.md
 
 **Checklist:**
 
-- [ ] `scripts/screenshots.ts` (Playwright) opens the built `dist/stuck-candidates.html` from `file://`, loads the sample, `missing-fields.csv`, `duplicates.csv`, `reordered-extra-columns.csv`, `empty.csv` and `large.csv` (not committed: the script runs `npm run generate:large` first), and saves a full-page screenshot of each to `docs/evidence/`. Playwright is a dev dependency only and is not part of `npm test`.
+- [ ] `scripts/screenshots.ts` (Playwright) opens the built `dist/stuck-candidates.html` from `file://`, loads the sample, `missing-fields.csv`, `duplicates.csv`, `reordered-extra-columns.csv`, `empty.csv` and `large.csv` (not committed: the script runs `npm run generate:large` first), and saves a full-page screenshot of each to `docs/evidence/`, except `large.csv`: take a viewport-only screenshot of that one. The page for 12,000 rows is about 780,000 px tall and a full-page screenshot crashes Chrome. Playwright is a dev dependency only and is not part of `npm test`.
 - [ ] `docs/evidence/test-output.txt` holds the full `npm test` output, including the 10k timing, plus timings for a clean `npm install`, `npm test` and `npm run build` (total under 10 minutes).
 - [ ] No screenshot shows a crash or a blank page.
 - [ ] Note: `npm run build` prints `dist/index.html`, but the `rename-output` plugin in `vite.config.ts` renames it to `dist/stuck-candidates.html` afterwards. That is correct; don't "fix" it. Check the file exists rather than reading Vite's log.
