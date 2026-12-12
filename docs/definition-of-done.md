@@ -48,3 +48,14 @@ The two cases the customer named ("finished the assessment, nobody called" and "
 7. Who manages Electrician roles? Every Electrician row has no Hiring Manager.
 8. Are there other Closed Statuses (Hired, Withdrawn) not seen in the sample?
 9. When Assessment Score and Status disagree, which should be trusted?
+
+## Changed since (12 Dec 2026)
+
+Everything above is as I wrote it before building. Here's what changed once I saw the tool working:
+
+- **Emails have a cap.** On the 12,000-line test file, one manager had 2,577 stuck candidates, and nobody reads an email that long. Each email now names the 50 who have waited longest and counts the rest by step. Candidates with no date are capped at 50 in the same way. The page still shows everyone, 50 at a time.
+- **One manager's list at a time.** The first version showed every list on one long page. With a big file, that page was too long to use. Now the managers are listed on the left, and you open one at a time.
+- **A blank step is its own problem.** At first, a line with no step was grouped with step names the tool doesn't know. They're different problems, so the Data Check now lists them separately.
+- **"Line", not "row".** Point 2 above says "every row is accounted for". The page says "line" everywhere, because "line 14" is what the Office Manager will find when she opens the file.
+- **A missing column is reported once.** If the file is missing a column the tool needs (name, job or step), nothing can be read. The page says so once and lists every line it skipped, so "every line is accounted for" still holds.
+- **The questions are still open.** I haven't had answers yet, so the assumptions above still stand.
