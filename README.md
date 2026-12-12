@@ -67,7 +67,7 @@ Candidates who need action but have no Hiring Manager in your file appear under 
 
 ### Commands
 
-Needs Node 22 or later.
+Needs Node 22.22 or later (the scripts run TypeScript directly with `node`, and the UI tests use jsdom, which needs 22.22).
 
 ```sh
 npm ci                 # install dependencies
