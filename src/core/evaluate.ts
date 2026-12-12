@@ -156,11 +156,12 @@ function evaluationChecks(
   const entries: DataCheckEntry[] = [];
 
   for (const { display, apps } of unknownStatuses.values()) {
+    const blank = display.trim() === '';
     entries.push({
-      kind: 'unknown-status',
-      message: display.trim()
-        ? `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} the status "${display}", which this tool doesn't know.`
-        : `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} no Status.`,
+      kind: blank ? 'missing-status' : 'unknown-status',
+      message: blank
+        ? `${plural(apps.length, 'Application')} ${apps.length === 1 ? 'has' : 'have'} no Status.`
+        : `${plural(apps.length, 'Application')} ${apps.length === 1 ? 'has' : 'have'} the Status "${display}", which this tool doesn't know.`,
       action: 'Counted, but not put on any Stuck List. Check these by hand.',
       rows: linesOf(apps),
     });
@@ -169,7 +170,7 @@ function evaluationChecks(
   for (const { display, apps } of noManagerByJob.values()) {
     entries.push({
       kind: 'missing-hiring-manager',
-      message: `${plural(apps.length, 'application')} for "${display}" ${apps.length === 1 ? 'has' : 'have'} no Hiring Manager.`,
+      message: `${plural(apps.length, 'Application')} for "${display}" ${apps.length === 1 ? 'has' : 'have'} no Hiring Manager.`,
       action: 'Any that need action are on the Unassigned List for you to pass on.',
       rows: linesOf(apps),
     });
@@ -178,8 +179,8 @@ function evaluationChecks(
   if (futureDated.length > 0) {
     entries.push({
       kind: 'future-date',
-      message: `${plural(futureDated.length, 'application')} ${futureDated.length === 1 ? 'has' : 'have'} a Status Date after the As-of Date (${displayDate(asOfDate)}).`,
-      action: 'Treated as 0 days in their current status.',
+      message: `${plural(futureDated.length, 'Application')} ${futureDated.length === 1 ? 'has' : 'have'} a Status Date after the As-of Date (${displayDate(asOfDate)}).`,
+      action: 'Treated as 0 days in their current Status.',
       rows: linesOf(futureDated),
     });
   }

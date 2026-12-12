@@ -20,7 +20,7 @@ const FIXTURES: Expected[] = [
   { file: 'normal.csv', dataLines: range(2, 15), applications: 14, stuck: 6, undated: 0, unassigned: 0, kinds: [] },
   {
     file: 'missing-fields.csv', dataLines: range(2, 7), applications: 6, stuck: 2, undated: 2, unassigned: 2,
-    kinds: ['missing-email', 'missing-hiring-manager', 'missing-status-date', 'unknown-status'],
+    kinds: ['missing-email', 'missing-hiring-manager', 'missing-status', 'missing-status-date'],
   },
   { file: 'mixed-dates.csv', dataLines: range(2, 9), applications: 8, stuck: 4, undated: 1, unassigned: 0, kinds: ['date-order-assumed', 'unreadable-date'] },
   { file: 'dmy-dates.csv', dataLines: range(2, 6), applications: 5, stuck: 3, undated: 0, unassigned: 0, kinds: [] },
@@ -78,12 +78,14 @@ describe('fixture details', () => {
     expect(report.dataCheck).toEqual([]);
   });
 
-  it('missing-fields.csv: a blank Status is counted as unknown and described as "no Status"', () => {
+  it('missing-fields.csv: a blank Status gets a missing-status entry; its outcome stays unknown-status', () => {
     const { report } = run(readFixture('missing-fields.csv'));
     expect(report.outcomes['unknown-status']).toBe(1);
-    const [unknown] = report.dataCheck.filter((e) => e.kind === 'unknown-status');
-    expect(unknown.rows).toEqual([5]);
-    expect(unknown.message).toMatch(/no Status/);
+    expect(report.dataCheck.filter((e) => e.kind === 'unknown-status')).toEqual([]);
+    const [missing] = report.dataCheck.filter((e) => e.kind === 'missing-status');
+    expect(missing.rows).toEqual([5]);
+    expect(missing.message).toBe('1 Application has no Status.');
+    expect(missing.action).toMatch(/not put on any Stuck List/);
     expect(summary(report.unassigned.items)).toEqual([['Amy Diaz', 'Electrician', 20]]);
     expect(summary(report.unassigned.undated)).toEqual([['Ed Fox', 'Electrician', null]]);
     expect(summary(list('missing-fields.csv', 'Mike Torres').items)).toEqual([['Cy Ortiz', 'Plumber', 10]]);

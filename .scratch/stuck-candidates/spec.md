@@ -58,14 +58,15 @@ export type DataCheckKind =
   | 'empty-file' | 'missing-required-column' | 'unknown-column'
   | 'blank-row' | 'duplicate-row' | 'conflicting-rows' | 'multiple-jobs'
   | 'missing-hiring-manager' | 'missing-status-date' | 'unreadable-date'
-  | 'date-order-assumed' | 'future-date' | 'unknown-status' | 'missing-email'
-  | 'stale-export';
+  | 'date-order-assumed' | 'future-date' | 'unknown-status' | 'missing-status' | 'missing-email'
+  | 'stale-export';                 // 'missing-status' added by Issue 08
 
 export interface DataCheckEntry {
   kind: DataCheckKind;
-  message: string;   // plain English for the Office Manager, no jargon
-  action: string;    // what the tool did about it, e.g. "Kept the newest row"
-  rows: number[];    // CSV line numbers; [] when file-level
+  message: string;   // plain English for the Office Manager, no jargon; says "line", never "row"
+  action: string;    // what the tool did about it, e.g. "We kept one."
+  rows: number[];    // CSV line numbers; [] when file-level. The UI shows these once, so message/action
+                     // name line numbers only when they say more than `rows` (e.g. "We kept 'Offer Sent' from line 7")
 }
 
 export interface ParseResult {
@@ -121,6 +122,7 @@ export interface EmailDraft {
 parseExport(csvText: string, profile: CustomerProfile): ParseResult
 evaluate(parsed: ParseResult, profile: CustomerProfile, opts: EvaluateOptions): Report
 renderEmail(list: StuckList, opts: { asOfDate: IsoDate; to: string | null; fromName?: string }): EmailDraft
+  // the draft names at most 50 Stuck and 50 Undated Applications (Issue 08); see Behaviour: Email draft
 defaultProfile: CustomerProfile
 // plus all types
 ```
@@ -132,10 +134,12 @@ defaultProfile: CustomerProfile
 - **Blank rows** → dropped with a `blank-row` entry listing line numbers.
 - **Dates**: accept `YYYY-MM-DD`, `D Mon YYYY` / `D Month YYYY`, `M/D/YYYY` or `D/M/YYYY`. Slash order decided once per file: any first part > 12 → DMY; any second part > 12 → MDY; both seen → each date parsed by whichever order is valid, and noted; neither → profile `dateOrder`, with a `date-order-assumed` entry. Unreadable → `statusDate: null` + `unreadable-date`. Dates after the As-of Date → `future-date` entry (still evaluated with Days Stuck 0).
 - **Duplicates**: identical rows (after trimming/normalizing) → merged, `duplicate-row`. Same Application with different values → newest Status Date wins (undated loses to dated; ties → later line wins), `conflicting-rows` lists all lines and what was kept. Same Candidate on several jobs → kept separately, one `multiple-jobs` info entry.
-- **Evaluation**: status not in profile → `unknown-status` outcome + entry, never Stuck, never dropped. Closed → `closed`. Open + no date → `undated`. Open + days > threshold → `stuck`. Else `on-track`. Days Stuck = whole days from Status Date to As-of Date (UTC date arithmetic).
+- **Evaluation**: status not in profile → `unknown-status` outcome + entry, never Stuck, never dropped. Blank Status → `unknown-status` outcome too, but its entry is `missing-status` ("has no Status"), not `unknown-status`. Closed → `closed`. Open + no date → `undated`. Open + days > threshold → `stuck`. Else `on-track`. Days Stuck = whole days from Status Date to As-of Date (UTC date arithmetic).
 - **Assignment**: Application with no Hiring Manager (after overrides) → Unassigned List + `missing-hiring-manager` entry.
 - **Stale export**: newest Status Date more than 7 days before the As-of Date → `stale-export` entry (UI decides whether to show a banner; core only reports).
 - **Accounting invariant**: every data line number appears in exactly one of: an Application's `sourceRows`, a `blank-row` entry, or the `missing-required-column` entry. And `sum(outcomes) === applications.length`. A test enforces this on every fixture.
+- **Data Check wording**: messages and actions say "line" (a Line of the Export), never "row", and capitalise glossary terms (Application, Candidate, Status, Status Date, Hiring Manager). They don't repeat the entry's own `rows` (the UI shows them once): "2 lines were exact copies of each other.", not "(lines 5 and 47)". Line numbers that say more than `rows` stay, e.g. which line says what in `conflicting-rows`, "We kept 'Offer Sent' from line 7", or which lines of an `unknown-column` entry had extra values and which an unreadable score.
+- **Email cap**: the draft names the 50 longest-waiting Stuck Applications (the Stuck List's order: Days Stuck desc, then name). If there are more, one line follows: "…and 2,527 more Stuck Applications: 912 Interview Scheduled, 688 Send Assessment, …", Statuses ordered by count, largest first (ties by name). Then "Check these: no date recorded" lists the Undated Applications, capped separately at 50 with the same kind of "…and N more Undated Applications: …" line. No "ask for the full list" sentence. Text, HTML and `.eml` agree. `StuckList` is unchanged: the cap is only in the draft; the page shows every Application.
 - **Email draft**: `eml` is a draft, not a sent message. It has `X-Unsent: 1` so Outlook opens it ready to edit and send, and it leaves out `Date` and `From`, which the mail client fills in (core cannot read the clock or know the sender). Apple Mail ignores `X-Unsent` and opens the file as a received message; the UI's **Copy email text** button is the fallback there, and the README says so.
 - **Scale**: 10,000-row file parses and evaluates in under 2 seconds in Vitest on a laptop.
 

@@ -2,6 +2,9 @@ import { formatLongDate, mondayOf } from './isoDate';
 import type { EmailDraft, IsoDate, StuckItem, StuckList } from './types';
 
 const CRLF = '\r\n';
+
+/** The draft names at most this many Stuck Applications, and separately this many Undated ones. */
+const EMAIL_CAP = 50;
 const BOUNDARY = '=_stuck-candidates_alt';
 
 interface CandidateGroup {
@@ -23,6 +26,29 @@ function byCandidate(items: StuckItem[]): CandidateGroup[] {
     group.items.push(item);
   }
   return [...groups.values()];
+}
+
+/** "2,527": digits grouped by thousands, without depending on the machine's locale. */
+const count = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/**
+ * "…and 10 more Stuck Applications: 4 Interview Scheduled, 4 Send Assessment, 2 Offer Sent."
+ * Statuses ordered by count, largest first (ties by name); null when nothing is left over.
+ */
+function moreLine(rest: StuckItem[], what: string): string | null {
+  if (rest.length === 0) return null;
+  const byStatus = new Map<string, { status: string; n: number }>();
+  for (const item of rest) {
+    const status = oneLine(item.application.status);
+    const key = status.toLowerCase();
+    const entry = byStatus.get(key) ?? { status, n: 0 };
+    entry.n++;
+    byStatus.set(key, entry);
+  }
+  const statuses = [...byStatus.values()]
+    .sort((a, b) => b.n - a.n || a.status.localeCompare(b.status))
+    .map((s) => `${count(s.n)} ${s.status}`);
+  return `…and ${count(rest.length)} more ${what}${rest.length === 1 ? '' : 's'}: ${statuses.join(', ')}.`;
 }
 
 const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -49,8 +75,11 @@ export function renderEmail(
   const to = opts.to === null ? null : oneLine(opts.to) || null;
   const fromName = opts.fromName ? oneLine(opts.fromName) : '';
 
-  const stuck = byCandidate(list.items);
-  const undated = byCandidate(list.undated);
+  // The draft is capped; the page shows every Application. StuckList.items is already longest-waiting first.
+  const stuck = byCandidate(list.items.slice(0, EMAIL_CAP));
+  const undated = byCandidate(list.undated.slice(0, EMAIL_CAP));
+  const moreStuck = moreLine(list.items.slice(EMAIL_CAP), 'Stuck Application');
+  const moreUndated = moreLine(list.undated.slice(EMAIL_CAP), 'Undated Application');
   const intro =
     stuck.length > 0
       ? `${stuck.length === 1 ? 'This candidate has' : 'These candidates have'} been waiting too long for a next step (as of ${formatLongDate(opts.asOfDate)}).`
@@ -68,6 +97,7 @@ export function renderEmail(
       text.push(`    Next: ${item.nextAction}`);
     }
   }
+  if (moreStuck) text.push('', moreStuck);
   if (undated.length > 0) {
     text.push('', undatedHeading, undatedIntro);
     for (const c of undated) {
@@ -77,6 +107,7 @@ export function renderEmail(
         text.push(`    Next: ${item.nextAction}`);
       }
     }
+    if (moreUndated) text.push('', moreUndated);
   }
   text.push('', fromName ? `${signOff},` : `${signOff}.`);
   if (fromName) text.push(fromName);
@@ -106,9 +137,11 @@ export function renderEmail(
     html.push('</ul>');
   };
   if (stuck.length > 0) htmlCandidates(stuck, true);
+  if (moreStuck) html.push(`<p>${h(moreStuck)}</p>`);
   if (undated.length > 0) {
     html.push(`<h3>${h(undatedHeading)}</h3>`, `<p>${h(undatedIntro)}</p>`);
     htmlCandidates(undated, false);
+    if (moreUndated) html.push(`<p>${h(moreUndated)}</p>`);
   }
   html.push(fromName ? `<p>${h(signOff)},<br>${h(fromName)}</p>` : `<p>${h(signOff)}.</p>`, '</body></html>');
   const htmlBody = html.join('\n') + '\n';

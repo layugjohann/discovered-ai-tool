@@ -43,6 +43,12 @@ function splitRecords(text: string) {
   return Papa.parse<string[]>(text, { delimiter: ',', newline: '\n', quoteChar: '"', skipEmptyLines: false });
 }
 
+/** True when two lists name the same lines. */
+const sameLines = (a: number[], b: number[]) => {
+  const set = new Set(b);
+  return new Set(a).size === set.size && a.every((n) => set.has(n));
+};
+
 const isBlank = (cells: string[]) => cells.every((cell) => cell.trim() === '');
 
 function result(dataCheck: DataCheckEntry[], dataRowCount: number, unknownColumns: string[] = []): ParseResult {
@@ -59,7 +65,7 @@ function readScore(raw: string): number | null {
 interface ColumnFindings {
   /** Lines with values beyond the last heading. */
   surplusLines: number[];
-  /** Lines whose extra values were not kept because another row for the same Application won. */
+  /** Lines whose extra values were not kept because another line for the same Application won. */
   droppedExtraLines: number[];
   /** Assessment Scores that are not blank but not a number. */
   unreadableScores: { line: number; raw: string }[];
@@ -87,28 +93,32 @@ function columnEntries(columns: ColumnMap, profile: CustomerProfile, found: Colu
     );
     actions.push(`We used ${quoted(clash.used)} rather than ${joinList(clash.others.map(quoted), clash.others.length, 'or')}.`);
   }
+  const rows = [...new Set([...surplusLines, ...unreadableScores.map((s) => s.line)])].sort((a, b) => a - b);
+  // The entry's rows are shown once by the UI; name lines here only when they say which line is which.
+  const nameLines = (lines: number[]) => !sameLines(lines, rows);
   if (surplusLines.length > 0) {
+    const where = nameLines(surplusLines) ? ` (${lineList(surplusLines)})` : '';
     messages.push(
-      `${plural(surplusLines.length, 'row has', 'rows have')} more values than the file has column names (${lineList(surplusLines)}).`,
+      `${plural(surplusLines.length, 'line has', 'lines have')} more values than the file has column names${where}.`,
     );
   }
   if (messages.length > 0) {
     const except = droppedExtraLines.length
-      ? `, except on ${lineList(droppedExtraLines)}, where another row for the same application was kept instead (see the note on conflicting rows),`
+      ? `, except ${nameLines(droppedExtraLines) ? `on ${lineList(droppedExtraLines)}, ` : ''}where another line for the same Application was kept instead (see the note on conflicting lines),`
       : '';
-    actions.push(`We kept these values with the applications they belong to${except} but did not use them to decide anything.`);
+    actions.push(`We kept these values with the Applications they belong to${except} but did not use them to decide anything.`);
   }
   if (unreadableScores.length > 0) {
     const label = fieldLabel(profile, 'assessmentScore');
+    const showLines = unreadableScores.length > 1 || nameLines([unreadableScores[0].line]);
     messages.push(
       `We couldn't read ${unreadableScores.length === 1 ? `the ${label}` : `${unreadableScores.length} ${label}s`}: ` +
-        `${joinList(unreadableScores.map((s) => `${quoted(s.raw)} (${lineList([s.line])})`))}.`,
+        `${joinList(unreadableScores.map((s) => (showLines ? `${quoted(s.raw)} (${lineList([s.line])})` : quoted(s.raw))))}.`,
     );
     actions.push(
-      `We left ${unreadableScores.length === 1 ? 'that score' : 'those scores'} blank. The ${label} does not affect whether an application is Stuck.`,
+      `We left ${unreadableScores.length === 1 ? 'that score' : 'those scores'} blank. The ${label} does not affect whether an Application is Stuck.`,
     );
   }
-  const rows = [...new Set([...surplusLines, ...unreadableScores.map((s) => s.line)])].sort((a, b) => a - b);
   return messages.length ? [{ kind: 'unknown-column', message: messages.join(' '), action: actions.join(' '), rows }] : [];
 }
 
@@ -127,7 +137,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     ? [
         {
           kind: 'blank-row',
-          message: `${plural(blankLines.length, 'row was', 'rows were')} empty (${lineList(blankLines)}).`,
+          message: `${plural(blankLines.length, 'line was', 'lines were')} empty.`,
           action: blankLines.length === 1 ? 'We skipped it.' : 'We skipped them.',
           rows: blankLines,
         },
@@ -136,7 +146,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
 
   const records = dataRecords.filter((r) => !isBlank(r.cells));
   if (records.length === 0) {
-    return result([emptyFile('The file has column names but no applications.'), ...blankEntry], dataRowCount);
+    return result([emptyFile('The file has column names but no Applications.'), ...blankEntry], dataRowCount);
   }
 
   if (columns.missingRequired.length > 0) {
@@ -147,8 +157,8 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
           kind: 'missing-required-column',
           message:
             `The file has no ${joinList(names, names.length, 'or')} column, ` +
-            `so we can't tell which applications are stuck. The columns we found were: ${joinList(header.map((_, i) => quoted(displayName(header, i))), header.length)}.`,
-          action: `We did not read any of the ${plural(records.length, 'row')} in the file. Please check this is the right export.`,
+            `so we can't tell which Applications are Stuck. The columns we found were: ${joinList(header.map((_, i) => quoted(displayName(header, i))), header.length)}.`,
+          action: `We did not read any of the ${plural(records.length, 'line')} in the file. Please check this is the right export.`,
           rows: records.map((r) => r.line),
         },
         ...blankEntry,
@@ -216,7 +226,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
       message:
         'Some dates in this file are written month first and others day first. ' +
         (ambiguousLines.length
-          ? `On ${lineList(ambiguousLines)} the date could be read either way.`
+          ? `${ambiguousLines.length === 1 ? 'One date' : `${ambiguousLines.length} dates`} could be read either way.`
           : 'Each date could only be read one way.'),
       action:
         'We read each date in the order that makes sense' +
@@ -226,7 +236,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
   } else if (reading.assumed && ambiguousLines.length > 0) {
     dateOrderEntries.push({
       kind: 'date-order-assumed',
-      message: `Nothing in the file shows whether dates like ${quoted(rows.find((r) => isAmbiguousSlashDate(r.rawDate))!.rawDate.trim())} are written month first or day first (${lineList(ambiguousLines)}).`,
+      message: `Nothing in the file shows whether dates like ${quoted(rows.find((r) => isAmbiguousSlashDate(r.rawDate))!.rawDate.trim())} are written month first or day first.`,
       action: `We read them ${fallbackWords}, as your Customer Profile says.`,
       rows: ambiguousLines,
     });
@@ -238,10 +248,10 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     ? [
         {
           kind: 'missing-email',
-          message: `${plural(noEmail.length, 'application has', 'applications have')} no email address: ${joinList(
-            [...new Set(noEmail.map((m) => m.application.candidateName || 'a candidate with no name'))],
+          message: `${plural(noEmail.length, 'Application has', 'Applications have')} no email address: ${joinList(
+            [...new Set(noEmail.map((m) => m.application.candidateName || 'a Candidate with no name'))],
           )}.`,
-          action: 'We matched their rows by name instead, so two different Candidates with the same name would be treated as one.',
+          action: 'We matched their lines by name instead, so two different Candidates with the same name would be treated as one.',
           rows: noEmail.flatMap((m) => m.application.sourceRows).sort((a, b) => a - b),
         },
       ]
@@ -259,10 +269,10 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     ? [
         {
           kind: 'multiple-jobs',
-          message: `${plural(multi.length, 'candidate has', 'candidates have')} applied for more than one job: ${joinList(
+          message: `${plural(multi.length, 'Candidate has', 'Candidates have')} applied for more than one job: ${joinList(
             multi.map((list) => `${list[0].candidateName} (${joinList(list.map((a) => a.jobTitle || 'no job title'), list.length)})`),
           )}.`,
-          action: 'We kept each job as its own application, so they may appear on more than one list.',
+          action: 'We kept each job as its own Application, so they may appear on more than one list.',
           rows: multi.flatMap((list) => list.flatMap((a) => a.sourceRows)).sort((a, b) => a - b),
         },
       ]
@@ -274,9 +284,9 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     ? [
         {
           kind: 'missing-status-date',
-          message: `${plural(blankDate.length, 'application has', 'applications have')} no Status Date: ${joinList(
+          message: `${plural(blankDate.length, 'Application has', 'Applications have')} no Status Date: ${joinList(
             blankDate.map((m) => label(m.application)),
-          )} (${lineList(blankDate.map((m) => m.kept.line))}).`,
+          )}.`,
           action: "We can't count their days, so they are listed separately as undated instead of being left out.",
           rows: blankDate.map((m) => m.kept.line),
         },
@@ -286,7 +296,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     .filter((m) => m.kept.statusDate === null && m.kept.rawDate.trim() !== '')
     .map((m) => ({
       kind: 'unreadable-date',
-      message: `We couldn't read the Status Date ${quoted(m.kept.rawDate.trim())} for ${label(m.application)} (${lineList([m.kept.line])}).`,
+      message: `We couldn't read the Status Date ${quoted(m.kept.rawDate.trim())} for ${label(m.application)}.`,
       action: 'We treated it as having no Status Date, so it is listed separately as undated instead of being left out.',
       rows: [m.kept.line],
     }));
@@ -314,7 +324,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
 }
 
 function label(app: { candidateName: string; jobTitle: string }): string {
-  const name = app.candidateName || 'a candidate with no name';
+  const name = app.candidateName || 'a Candidate with no name';
   return app.jobTitle ? `${name} (${app.jobTitle})` : name;
 }
 
