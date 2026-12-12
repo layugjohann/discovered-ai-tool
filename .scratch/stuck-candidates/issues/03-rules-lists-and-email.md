@@ -1,6 +1,6 @@
 # 03: Stuck rules, Stuck Lists, Unassigned List, email drafts
 
-Status: awaiting-merge
+Status: done
 Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/3
 Blocked by: 01
 Stacked on: issue/02-parse-and-normalize

@@ -19,8 +19,12 @@ _Avoid_: hiring manager (reserved for the customer's staff)
 ## Records
 
 **Export**:
-One CSV file the Office Manager downloads from Discovered, holding one or more rows per Application.
+One CSV file the Office Manager downloads from Discovered, holding one or more Lines per Application.
 _Avoid_: report, spreadsheet, dump
+
+**Line**:
+One line of the Export, counted from 1 with the header as line 1. How the Data Check points the Office Manager to a problem.
+_Avoid_: row, record
 
 **Candidate**:
 A person who has applied, identified by email address (by name when email is missing). One Candidate may have several Applications.
@@ -71,7 +75,7 @@ _Avoid_: invalid row
 ## Outputs
 
 **Stuck List**:
-One Hiring Manager's Stuck and Undated Applications, delivered as an email draft.
+One Hiring Manager's Stuck and Undated Applications, delivered as an email draft. The draft names the 50 longest-waiting Stuck Applications and counts the rest by Status, then lists the Undated Applications separately (also up to 50); the page shows them all.
 _Avoid_: report, digest
 
 **Unassigned List**:

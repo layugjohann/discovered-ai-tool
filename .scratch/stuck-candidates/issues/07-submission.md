@@ -1,7 +1,7 @@
 # 07: Submission
 
 Status: ready-for-human
-Blocked by: 06
+Blocked by: 06, 09
 Spec: .scratch/stuck-candidates/spec.md
 
 **What to do:** The outward-facing steps, and the writing that must be in your own voice.

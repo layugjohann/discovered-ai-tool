@@ -1,0 +1,43 @@
+# 09: UI redesign: the workspace layout
+
+Status: ready-for-agent
+Blocked by: 06, 08
+Spec: .scratch/stuck-candidates/spec.md
+Prototype: branch `prototype/ui-variants` (variant A, plus pieces of B and C; run `npm run prototype` on that branch)
+Decided in: the UI grilling session of 2026-12-12 (findings and decisions in `.scratch/stuck-candidates/ui-refinement-findings.md`)
+
+**What to build:** Replace the single long page in `src/app/` with a master–detail workspace, so that one Stuck List is on screen at a time and the page stays usable on a 12,000-line Export. It must look like a finished product to the Discovered Reviewer while serving the Office Manager's weekly task. Read `GLOSSARY.md` and ADR-0001 first. Look at variant A on the prototype branch, but rewrite it properly. The prototype code has no tests or accessibility work and must not be copied as-is. Update the UI section of `spec.md` to describe the new layout and say so in the Pull Request summary.
+
+**Constraints:** Tailwind only. No component library, no web fonts, no new runtime dependencies. Light theme, one accent colour (indigo), a simple "SC" mark. `npm run build` still produces a single `dist/stuck-candidates.html` that works from `file://` with no network calls.
+
+**Layout:**
+
+1. **Before a file is loaded:** a full-page start screen with a large drop zone, a headline explaining the tool, "Your file never leaves this computer", and a **Try it with the sample file** button that loads the bundled `docs/samples/sample_export.csv`. File problems (wrong file type, empty file, missing required column) are explained here. The missing-column message says "All N lines skipped (lines 2–N)".
+2. **Header (file loaded):** the mark and title, the file name with a **Change file** button (back to the start screen), an **As of …** chip that opens a popover with the three current choices (newest Status Date, today, pick a date), and "Stays on this computer". A `stale-export` entry shows as a thin banner under the header.
+3. **Headline sentence** above the content, as in variant C: "25 Applications are waiting on 2 Hiring Managers."
+4. **Sidebar** (a navigation landmark; the current item is marked with `aria-current`):
+   - **Hiring Managers**, each with initials, name and count. An amber dot shows when no email address is saved yet. A ✓ "Drafted" mark appears once that draft has been downloaded or copied (kept in memory only; reset when a new file is loaded).
+   - **Needs you:** Unassigned List (count), and Data Check (count of kinds).
+   - **Reference:** Rules (the current "Rules in use" table).
+   - Below `md` width the sidebar becomes a select at the top.
+5. **A Hiring Manager's page:** name and counts. The email address field sits next to **Copy email text** and **Download email draft** (primary). Below that, two tabs:
+   - **Candidates:** a table of Candidate (name, email), Job and Status, Days Stuck, and Next Action. Days Stuck reads "11 days · Threshold 3". There is no severity badge, no "Overdue" or "Long overdue", and no progress bar. A Candidate with several jobs stays grouped. Undated Applications follow in a "Check these: no date recorded" section. Show 50, then "Show 50 more", with a footer: "Showing 50 of 2,577. The email names these 50 and counts the rest."
+   - **Email preview:** To, Subject and the HTML draft in a `sandbox=""` iframe, exactly what `renderEmail` produces.
+6. **Unassigned List page:** the current behaviour restyled. Grouped by job, with "Choose a Hiring Manager" per job and Undo. Assigned Applications move to that manager and the sidebar counts update.
+7. **Data Check page:** a one-line tally of kinds with counts at the top (variant B). Then one collapsible group per kind. A group's heading shows the title, the count, and the combined lines as ranges ("lines 4–9, 22, …"). The group body shows each entry (message, "What we did", its lines as ranges), 20 at a time with "Show more". Fix the headings: blank Status gets its own heading for `missing-status`, and no heading uses "row". The 40-line cap is removed (ranges replace it).
+
+**Wording:** "Line", never "row". Glossary terms are capitalised consistently. Nothing says "overdue", "limit" or "stale". The summary bar's "rows read" becomes "lines read".
+
+**Code tidy-up (Review Session findings from Issue 05):** move the shared button styles out of `ManagerCard.tsx` into their own module. Replace the nested ternary for `asOfDate` in `App.tsx` with a small helper, and don't call `today()` on every render. Rename `a` in `byCandidate`.
+
+**Checklist:**
+
+- [ ] Everything in the layout above.
+- [ ] Every behaviour in `App.test.tsx` today still passes, rewritten against the new layout with role- and label-based queries: email addresses remembered after a reload, Assign and Undo, the three As-of Date choices, copy and download, the empty file and wrong file type messages, and the sample showing Dana Wu and Mike Torres.
+- [ ] New tests: the sample button loads the sample. Selecting a manager in the sidebar shows only their list. "Show 50 more" pages through a list of more than 50. The Drafted ✓ mark appears after a download. Data Check groups expand and page.
+- [ ] Keyboard accessible: sidebar, tabs, popover and Show more are all reachable. Readable at 1440px, 1280px and 768px.
+- [ ] `noNetwork.test.ts` still passes, and the build stays a single file.
+- [ ] **Evidence:** re-run `scripts/screenshots.ts`. `large.csv` now gets a **full-page** screenshot like the rest (remove the viewport-only exception and its comment). Add screenshots of the Email preview tab and the Data Check page for `missing-fields.csv`. Update the README where it describes the page. Also fix two README findings carried over from Issue 06: use "line", not "row", in the Office Manager section, and note that the GitHub Pages link works only once Pages is enabled.
+- [ ] Mark each finding in `ui-refinement-findings.md` as fixed, with this Pull Request's link.
+
+## Comments

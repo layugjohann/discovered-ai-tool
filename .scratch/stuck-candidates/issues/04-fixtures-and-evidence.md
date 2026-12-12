@@ -13,7 +13,7 @@ If a test here shows that 02 or 03 got something wrong, fix the code and say wha
 
 - [ ] `src/core/fixtures/README.md` lists every fixture, what it tests, and the expected result.
 - [ ] Fixtures: `normal.csv` (every status and rule, two managers), `missing-fields.csv` (blank manager, date, email, status), `mixed-dates.csv` (all supported formats plus one unreadable date), `dmy-dates.csv`, `duplicates.csv` (exact copies, a conflict, one Candidate on three jobs), `reordered-extra-columns.csv` (shuffled, header case changed, extra "Source" and "Phone" columns), `missing-required-column.csv`, `empty.csv` (0 bytes), `header-only.csv`, `blank-lines.csv`, `quoted.csv` (commas and newlines in quotes, `\r\n`, BOM), `unknown-status.csv` ("Hired", "On Hold").
-- [ ] `scripts/generate-large.ts` deterministically generates `large.csv` with 12,000 rows, mixed date formats and about 2% messiness. Commit the file only if it is under 2 MB; otherwise the test generates it.
+- [ ] `scripts/generate-large.ts` deterministically generates `large.csv` with 12,000 rows, mixed date formats and about 2% messiness. Do not commit `large.csv` (it is in `.gitignore`): a 1 MB fixture swamps every diff, Pull Request and review prompt. The test generates the rows in memory; `npm run generate:large` writes the file for anyone who wants to open it.
 - [ ] For every fixture, with a fixed As-of Date: no throw, and the accounting invariant holds (every data line accounted for; outcomes sum to Applications).
 - [ ] Per-fixture assertions on counts of stuck, undated and unassigned, and on which Data Check kinds appear.
 - [ ] The 10k file parses and evaluates in under 2 seconds, and the test logs the time.
