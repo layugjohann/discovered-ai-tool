@@ -1,6 +1,6 @@
 # 04: Messy fixtures, 10k generator, end-to-end tests
 
-Status: awaiting-merge
+Status: done
 Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/4
 Blocked by: 02, 03
 Spec: .scratch/stuck-candidates/spec.md
@@ -43,3 +43,5 @@ Usage: Implementer 10 input, 1,972 output, 23,311 cache creation, 127,722 cache 
 Usage: Body writer 2 input, 1,604 output, 42,287 cache creation, 12,003 cache read.
 
 **Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/4
+
+**Marked done by hand (2026-12-12):** Pull Request #4 was merged on 2026-12-11; the Run could not detect it because the local branch had been deleted.

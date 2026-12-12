@@ -1,6 +1,6 @@
 # 08: Data Check messages, blank Status, and the email cap
 
-Status: awaiting-merge
+Status: done
 Blocked by: none
 Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/7
 Spec: .scratch/stuck-candidates/spec.md
@@ -41,3 +41,5 @@ Usage: Body writer 2 input, 1,614 output, 34,031 cache creation, 12,015 cache re
 ```
 
 **Fixed by hand (2026-12-12):** the Run stacked this branch on `issue/04-fixtures-and-evidence`, which was already merged and deleted on GitHub, so `gh pr create` failed. Its Gate also passed only because that old base had no UI. `main` was merged into the branch, `DataCheckPanel.tsx` got a `missing-status` heading (the compile fix this Issue allows), the Gate passed again (209 tests, build OK), and Pull Request #7 was opened against `main`.
+
+**Marked done by hand (2026-12-12):** Pull Request #7 was merged; the Run could not detect it because this file on `main` differs from the branch tip.
