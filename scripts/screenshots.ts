@@ -69,12 +69,13 @@ try {
     if (shot.open === 'data-check') {
       await lists.getByRole('button', { name: /^Data Check/ }).click();
       // Open every group so the screenshot shows each entry.
-      const groups = tab.getByRole('region', { name: 'Data Check' }).locator('button[aria-expanded="false"]');
-      for (const group of await groups.all()) await group.click();
+      // The locator only matches closed groups, so it shrinks as each opens: always click the first.
+      const closed = tab.getByRole('region', { name: 'Data Check' }).locator('button[aria-expanded="false"]');
+      while ((await closed.count()) > 0) await closed.first().click();
     }
 
     const path = resolve(outDir, shot.out);
-    await tab.screenshot({ path, fullPage: true });
+    await tab.screenshot({ path, fullPage: true, animations: 'disabled' });
     const shown = (await lists.count()) > 0 ? `workspace${shot.open ? ` (${shot.open})` : ''}` : `message: ${(await alert.innerText()).replace(/\s+/g, ' ')}`;
     console.log(`${shot.out}: ${shown}`);
     if (errors.length > 0) {
