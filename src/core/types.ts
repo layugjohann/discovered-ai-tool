@@ -38,13 +38,14 @@ export type DataCheckKind =
   | 'blank-row' | 'duplicate-row' | 'conflicting-rows' | 'multiple-jobs'
   | 'missing-hiring-manager' | 'missing-status-date' | 'unreadable-date'
   | 'date-order-assumed' | 'future-date' | 'unknown-status' | 'missing-status' | 'missing-email'
-  | 'stale-export';
+  | 'stale-export';                 // 'missing-status' added by Issue 08
 
 export interface DataCheckEntry {
   kind: DataCheckKind;
-  message: string;   // plain English for the Office Manager, no jargon
-  action: string;    // what the tool did about it, e.g. "Kept the newest line"
-  rows: number[];    // CSV line numbers; [] when file-level
+  message: string;   // plain English for the Office Manager, no jargon; says "line", never "row"
+  action: string;    // what the tool did about it, e.g. "We kept one."
+  rows: number[];    // CSV line numbers; [] when file-level. The UI shows these once, so message/action
+                     // name line numbers only when they say more than `rows` (e.g. "We kept 'Offer Sent' from line 7")
 }
 
 export interface ParseResult {

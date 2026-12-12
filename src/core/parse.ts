@@ -2,7 +2,7 @@ import Papa from 'papaparse';
 import { displayName, fieldLabel, mapColumns, surplusKeys, type ColumnMap } from './parse/columns';
 import { decideSlashOrder, isAmbiguousSlashDate, readDate } from './parse/dates';
 import { mergeRows, type Row } from './parse/dedupe';
-import { fold, joinList, lineList, plural, quoted, tidy } from './parse/text';
+import { fold, joinList, lineList, plural, quoted, sameLines, tidy } from './parse/text';
 import type { ColumnKey, CustomerProfile, DataCheckEntry, IsoDate, ParseResult } from './types';
 
 /** One CSV record with the line it starts on (1-based, header = 1). */
@@ -42,12 +42,6 @@ function readRecords(csvText: string): Record_[] {
 function splitRecords(text: string) {
   return Papa.parse<string[]>(text, { delimiter: ',', newline: '\n', quoteChar: '"', skipEmptyLines: false });
 }
-
-/** True when two lists name the same lines. */
-const sameLines = (a: number[], b: number[]) => {
-  const set = new Set(b);
-  return new Set(a).size === set.size && a.every((n) => set.has(n));
-};
 
 const isBlank = (cells: string[]) => cells.every((cell) => cell.trim() === '');
 
@@ -95,7 +89,10 @@ function columnEntries(columns: ColumnMap, profile: CustomerProfile, found: Colu
   }
   const rows = [...new Set([...surplusLines, ...unreadableScores.map((s) => s.line)])].sort((a, b) => a - b);
   // The entry's rows are shown once by the UI; name lines here only when they say which line is which.
-  const nameLines = (lines: number[]) => !sameLines(lines, rows);
+  // Several unreadable scores always name their lines: each line goes with its own value.
+  const scoreLines = unreadableScores.map((s) => s.line);
+  const nameLines = (lines: number[], pairedWithValues = false) =>
+    (pairedWithValues && lines.length > 1) || !sameLines(lines, rows);
   if (surplusLines.length > 0) {
     const where = nameLines(surplusLines) ? ` (${lineList(surplusLines)})` : '';
     messages.push(
@@ -110,7 +107,7 @@ function columnEntries(columns: ColumnMap, profile: CustomerProfile, found: Colu
   }
   if (unreadableScores.length > 0) {
     const label = fieldLabel(profile, 'assessmentScore');
-    const showLines = unreadableScores.length > 1 || nameLines([unreadableScores[0].line]);
+    const showLines = nameLines(scoreLines, true);
     messages.push(
       `We couldn't read ${unreadableScores.length === 1 ? `the ${label}` : `${unreadableScores.length} ${label}s`}: ` +
         `${joinList(unreadableScores.map((s) => (showLines ? `${quoted(s.raw)} (${lineList([s.line])})` : quoted(s.raw))))}.`,
