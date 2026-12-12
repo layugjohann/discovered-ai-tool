@@ -104,7 +104,7 @@ export default function ManagerPage({ list, asOfDate, email, onEmailChange, onDr
         tabs={[
           {
             key: 'candidates',
-            label: `Candidates (${count(list.items.length + list.undated.length)})`,
+            label: `Candidates (${count(new Set([...list.items, ...list.undated].map((i) => i.application.candidateKey)).size)})`,
             panel: () => (
               <div className="space-y-8">
                 {list.items.length > 0 && (

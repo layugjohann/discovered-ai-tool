@@ -7,7 +7,6 @@ import { count, days } from './format';
 export const PAGE_SIZE = 50;
 
 interface CandidateGroup {
-  key: string;
   name: string;
   email: string | null;
   items: StuckItem[];
@@ -20,7 +19,7 @@ function byCandidate(items: StuckItem[]): CandidateGroup[] {
     const { candidateKey, candidateName, email } = item.application;
     let group = groups.get(candidateKey);
     if (!group) {
-      group = { key: candidateKey, name: candidateName, email, items: [] };
+      group = { name: candidateName, email, items: [] };
       groups.set(candidateKey, group);
     }
     group.items.push(item);
@@ -45,11 +44,14 @@ interface Props {
 export default function CandidatesTable({ label, items, undated = false, footerNote }: Props) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const footerId = useId();
-  // Group first, then page, so the page never splits a Candidate's jobs out of order.
-  const ordered = byCandidate(items).flatMap((g) => g.items.map((item, i) => ({ item, group: g, first: i === 0 })));
-  const visible = ordered.slice(0, shown);
-  const rowsInGroup = new Map<string, number>();
-  for (const { group } of visible) rowsInGroup.set(group.key, (rowsInGroup.get(group.key) ?? 0) + 1);
+  // Page first, then group within each page of 50, so the first page is exactly the 50 the email names
+  // (the email groups only within its 50 too). A Candidate whose jobs fall on two pages appears on both.
+  const visible: { item: StuckItem; group: CandidateGroup; first: boolean }[] = [];
+  for (let start = 0; start < Math.min(shown, items.length); start += PAGE_SIZE) {
+    for (const group of byCandidate(items.slice(start, start + PAGE_SIZE))) {
+      group.items.forEach((item, i) => visible.push({ item, group, first: i === 0 }));
+    }
+  }
   const cut = items.length > visible.length;
 
   return (
@@ -67,11 +69,10 @@ export default function CandidatesTable({ label, items, undated = false, footerN
           <tbody className="divide-y divide-slate-100">
             {visible.map(({ item, group, first }) => {
               const app = item.application;
-              const span = rowsInGroup.get(group.key) ?? 1;
               return (
                 <tr key={app.id} className="align-top">
                   {first && (
-                    <th scope="row" rowSpan={span} className="border-r border-slate-100 px-4 py-3 text-left font-normal">
+                    <th scope="row" rowSpan={group.items.length} className="border-r border-slate-100 px-4 py-3 text-left font-normal">
                       <span className="block font-medium text-slate-900">{group.name || 'Candidate with no name'}</span>
                       <span className="block break-all text-xs text-slate-500">{group.email ?? 'No email address'}</span>
                       {group.items.length > 1 && (

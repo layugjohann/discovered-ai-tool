@@ -198,6 +198,22 @@ describe('workspace', () => {
     expect(screen.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull();
   });
 
+  it('the first 50 shown are exactly the 50 the email names, even when a Candidate has jobs on both sides', async () => {
+    // p1 waits longest on Plumber and has a second job ranked last: grouping it under p1 would push
+    // the 50th-longest wait off the first page.
+    const text = manyStuck(60) + '\nPerson 001,p1@example.com,Electrician,Mike Torres,Offer Sent,2026-11-20';
+    await load(text, 'boundary.csv');
+    const report = vi.mocked(core.evaluate).mock.results.at(-1)!.value as core.Report;
+    const list = report.stuckLists.find((l) => l.hiringManager === 'Mike Torres')!;
+    const emailed = list.items.slice(0, 50).map((i) => i.application.jobTitle + ' ' + i.application.candidateName);
+    const table = within(managerPage('Mike Torres')).getByRole('table', { name: 'Stuck Applications for Mike Torres' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(50);
+    expect(within(table).queryByText('Electrician')).toBeNull();
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(emailed.length);
+    expect(core.renderEmail(list, { asOfDate: report.asOfDate, to: null }).text).not.toContain('Electrician');
+  });
+
   it('the Email preview tab shows To, Subject and exactly the HTML renderEmail produces, sandboxed', async () => {
     const user = userEvent.setup();
     localStorage.setItem(MANAGER_EMAILS_KEY, JSON.stringify({ 'dana wu': 'dana@example.com' }));
