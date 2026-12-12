@@ -83,7 +83,7 @@ npm run screenshots    # needs a build first and `npx playwright install chromiu
 ### Evidence
 
 - `docs/evidence/test-output.txt`: full `npm test` output and timings for a clean `npm ci`, `npm test` and `npm run build`.
-- `docs/evidence/*.png`: the page after loading the sample and each messy fixture, taken by `npm run screenshots` (`scripts/screenshots.ts`). **Not yet taken**: run it on a normal machine before submitting.
+- `docs/evidence/*.png`: the page after loading the sample and each messy fixture, taken by `npm run screenshots` (`scripts/screenshots.ts`). `large.png` shows only the top of the page: the 12,000-row page is too tall for a full-page screenshot.
 
 ### Project layout
 
