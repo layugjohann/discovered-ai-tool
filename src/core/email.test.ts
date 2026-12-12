@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProfile, evaluate, renderEmail } from './index';
-import type { Application, StuckList } from './index';
+import type { Application, StuckItem, StuckList } from './index';
 import { app, parsed } from '../test/fakeParseResult';
 
 const AS_OF = '2026-11-30';
@@ -193,3 +193,77 @@ describe('renderEmail', () => {
     });
   });
 });
+
+/** `count` Stuck (or Undated) items for different Candidates, longest-waiting first, Statuses taken in turn from `statuses`. */
+function manyItems(count: number, outcome: 'stuck' | 'undated', statuses: string[]): StuckItem[] {
+  return Array.from({ length: count }, (_, i) => {
+    const n = String(i + 1).padStart(4, '0');
+    const status = statuses[i % statuses.length];
+    return {
+      application: app({ candidateName: `Person ${n}`, status, statusDate: outcome === 'stuck' ? '2026-01-01' : null }),
+      outcome,
+      reason: `Reason for ${status}`,
+      daysStuck: outcome === 'stuck' ? 10_000 - i : null,
+      thresholdDays: 3,
+      nextAction: 'Call the candidate',
+    };
+  });
+}
+
+const capped = (items: StuckItem[], undated: StuckItem[] = []) =>
+  renderEmail({ hiringManager: 'Mike Torres', items, undated }, { asOfDate: AS_OF, to: null });
+
+describe('renderEmail: the 50 cap', () => {
+  it('names the 50 longest-waiting Stuck Applications, then counts the rest by Status, largest first', () => {
+    const items = manyItems(60, 'stuck', ['Send Assessment', 'Interview Scheduled', 'Send Assessment', 'Offer Sent', 'Interview Scheduled']);
+    const draft = capped(items);
+    for (let i = 1; i <= 50; i++) expect(draft.text).toContain(`Person ${String(i).padStart(4, '0')} (`);
+    for (let i = 51; i <= 60; i++) expect(draft.text).not.toContain(`Person ${String(i).padStart(4, '0')}`);
+    // Items 51-60 (index 50-59): Statuses by i % 5 → 4 Send Assessment, 4 Interview Scheduled, 2 Offer Sent.
+    const more = '…and 10 more Stuck Applications: 4 Interview Scheduled, 4 Send Assessment, 2 Offer Sent.';
+    const lines = draft.text.split('\n');
+    expect(lines).toContain(more);
+    // The "more" line comes right after the last named Application.
+    expect(lines.indexOf(more)).toBeGreaterThan(lines.findIndex((l) => l.startsWith('Person 0050')));
+    expect(draft.html).toContain(`<p>${more}</p>`);
+    expect(draft.html.match(/<strong>Person /g)).toHaveLength(50);
+    expect(draft.text).not.toMatch(/full list/i);
+    const parts = decodeParts(draft.eml);
+    expect(parts[0].body).toBe(draft.text.replace(/\n/g, '\r\n'));
+    expect(parts[1].body).toBe(draft.html.replace(/\n/g, '\r\n'));
+  });
+
+  it('has no "more" line for exactly 50', () => {
+    const draft = capped(manyItems(50, 'stuck', ['Send Assessment']), manyItems(50, 'undated', ['Interview Requested']));
+    expect(draft.text.match(/^Person /gm)).toHaveLength(100);
+    expect(draft.text).not.toMatch(/more/);
+    expect(draft.html).not.toMatch(/more/);
+  });
+
+  it('lists Undated Applications separately, capped at 50 with their own "more" line', () => {
+    const undated = manyItems(53, 'undated', ['Interview Requested']);
+    const draft = capped(manyItems(3, 'stuck', ['Offer Sent']), undated);
+    const lines = draft.text.split('\n');
+    const check = lines.indexOf('Check these: no date recorded');
+    expect(lines.slice(check).filter((l) => l.startsWith('Person '))).toHaveLength(50);
+    expect(lines.slice(check)).toContain('…and 3 more Undated Applications: 3 Interview Requested.');
+    expect(lines.slice(0, check).some((l) => l.includes('more'))).toBe(false);
+    expect(draft.html).toContain('<p>…and 3 more Undated Applications: 3 Interview Requested.</p>');
+  });
+
+  it('writes large counts with thousands separators and says "1 more" in the singular', () => {
+    expect(capped(manyItems(1_077, 'stuck', ['Send Assessment', 'Offer Sent'])).text).toContain(
+      '…and 1,027 more Stuck Applications: 514 Send Assessment, 513 Offer Sent.',
+    );
+    expect(capped(manyItems(51, 'stuck', ['Offer Sent'])).text).toContain('…and 1 more Stuck Application: 1 Offer Sent.');
+  });
+
+  it('counts Statuses written in different case as one, and leaves the Stuck List itself alone', () => {
+    const items = manyItems(52, 'stuck', ['Offer Sent']);
+    items[51].application = { ...items[51].application, status: 'offer sent' };
+    const list: StuckList = { hiringManager: 'Mike Torres', items, undated: [] };
+    expect(renderEmail(list, { asOfDate: AS_OF, to: null }).text).toContain('…and 2 more Stuck Applications: 2 Offer Sent.');
+    expect(list.items).toHaveLength(52);
+  });
+});
+
