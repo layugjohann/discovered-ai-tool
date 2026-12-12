@@ -1,16 +1,14 @@
-> **DRAFT: for the human to rewrite.** Written by the Implementer from the spec and code; check every claim against your own judgement before it goes to the Discovered Reviewer.
+# What I'd build next, and what's reusable
 
-# What next, and what is reusable
+## Next, if this were a real customer
 
-## Next for this customer
+1. **Get answers to my questions first.** They're in [definition-of-done.md](definition-of-done.md). The biggest risk isn't in the code, it's in the data. If the export only includes new applicants, candidates who've been stuck for weeks drop out of it, and the tool can't warn anyone about them. The sample already shows a related puzzle: Tara Reyes is "Offer Sent" on 24 Nov and then "New candidate" on 30 Nov. Is that a re-application, or a mistake? Someone at the customer needs to decide what should happen there.
+2. **Read straight from Discovered instead of a CSV.** No Monday download, and the lists are always current. That needs a server or a login, so it reopens the "browser only" decision in [ADR-0001](adr/0001-browser-only-no-server.md).
+3. **Put the Hiring Managers' email addresses in the export,** so the Office Manager doesn't have to type them into each browser.
+4. **Flag who was already on last week's list.** A candidate who's stuck two Mondays in a row should be escalated, not just re-sent.
 
-1. **Get answers to the open questions** in [definition-of-done.md](definition-of-done.md), above all: is the Export one row per Application or a status log, and what date range does it cover? If long-stuck candidates fall out of the Export, the tool can't see them, and that matters more than any feature.
-2. **Read from the Discovered API instead of a CSV**, so there is no Monday download and the data is always current. This needs a server or a token in the browser, so it reopens [ADR-0001](adr/0001-browser-only-no-server.md).
-3. **Hiring Manager emails in the Export** (or one shared list), so the Office Manager stops typing them per browser.
-4. **Track what happened last week**: show which candidates were on last Monday's list and are still stuck, so repeat cases get escalated rather than re-sent.
+## What's reusable for the other 200 customers
 
-## Reusable across Discovered's other customers
-
-- **The Customer Profile** (`profiles/default.json`). Column names, Statuses, Thresholds and Next Action wording are all data. A new customer with different stage names or a different idea of "too long" is a new JSON file, not new code. The obvious next step is a small Profile editor for Discovered staff (not the Office Manager).
-- **The core engine** (`src/core/`). Parse, evaluate and render are pure functions with no UI and no clock, so the same code can run in this page, in a scheduled job, or behind an API endpoint without changes.
-- **The Data Check**. Every customer's export will be messy in its own way: duplicates, mixed date formats, missing managers, unknown Statuses. Reporting each problem in plain English with what was done about it, and never silently dropping a row, is what makes the output trustworthy. It works for any customer and any Profile.
+- **The customer's settings live in one file.** Column names, steps, time limits and next-action wording are all in [`profiles/default.json`](../profiles/default.json), not in the code. A customer with different steps, or a different idea of "too long", needs a new settings file, not new code. The next step would be a simple editor so Discovered staff can set one up.
+- **The Data Check doubles as onboarding.** Every customer's export is messy in its own way. Running a new customer's first export through the Data Check shows exactly which columns and steps their settings need. That makes it the setup step for each new customer, and it keeps telling them what's wrong with their data every week after that.
+- **The rules are separate from the page.** Reading the export, finding who's stuck and writing the emails don't depend on the page. The same code could run as a scheduled Monday email or inside Discovered itself, without changes.

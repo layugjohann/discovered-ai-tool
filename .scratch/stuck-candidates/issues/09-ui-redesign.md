@@ -1,6 +1,6 @@
 # 09: UI redesign: the workspace layout
 
-Status: awaiting-merge
+Status: done
 Blocked by: 06, 08
 Spec: .scratch/stuck-candidates/spec.md
 Prototype: branch `prototype/ui-variants` (variant A, plus pieces of B and C; run `npm run prototype` on that branch)
