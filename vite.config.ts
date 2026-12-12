@@ -8,6 +8,8 @@ import { resolve } from 'node:path';
 // Emits one self-contained dist/stuck-candidates.html that works from file://.
 export default defineConfig({
   base: './',
+  // Everything is inlined, so the module-preload polyfill (which uses fetch) is never needed.
+  build: { modulePreload: { polyfill: false } },
   plugins: [
     react(),
     tailwindcss(),
