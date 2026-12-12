@@ -1,4 +1,5 @@
 import { daysBetween } from './isoDate';
+import { displayDate } from './parse/dates';
 import type {
   Application,
   CustomerProfile,
@@ -157,7 +158,9 @@ function evaluationChecks(
   for (const { display, apps } of unknownStatuses.values()) {
     entries.push({
       kind: 'unknown-status',
-      message: `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} the status "${display}", which this tool doesn't know.`,
+      message: display.trim()
+        ? `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} the status "${display}", which this tool doesn't know.`
+        : `${plural(apps.length, 'application')} ${apps.length === 1 ? 'has' : 'have'} no Status.`,
       action: 'Counted, but not put on any Stuck List. Check these by hand.',
       rows: linesOf(apps),
     });
@@ -175,7 +178,7 @@ function evaluationChecks(
   if (futureDated.length > 0) {
     entries.push({
       kind: 'future-date',
-      message: `${plural(futureDated.length, 'application')} ${futureDated.length === 1 ? 'has' : 'have'} a Status Date after the As-of Date (${asOfDate}).`,
+      message: `${plural(futureDated.length, 'application')} ${futureDated.length === 1 ? 'has' : 'have'} a Status Date after the As-of Date (${displayDate(asOfDate)}).`,
       action: 'Treated as 0 days in their current status.',
       rows: linesOf(futureDated),
     });
@@ -186,7 +189,7 @@ function evaluationChecks(
     if (age > STALE_EXPORT_DAYS) {
       entries.push({
         kind: 'stale-export',
-        message: `The newest Status Date in this Export is ${parsed.newestStatusDate}, ${plural(age, 'day')} before the As-of Date (${asOfDate}). The Export may be out of date.`,
+        message: `The newest Status Date in this Export is ${displayDate(parsed.newestStatusDate)}, ${plural(age, 'day')} before the As-of Date (${displayDate(asOfDate)}). The Export may be out of date.`,
         action: 'Counted Days Stuck up to the As-of Date anyway. Download a fresh Export if this looks wrong.',
         rows: [],
       });

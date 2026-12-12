@@ -76,7 +76,24 @@ function whyKept(winner: Variant, variants: Variant[]): string {
   return 'it has the newest Status Date';
 }
 
-export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheckEntry[] } {
+/** Columns where a losing row has a value the kept row does not carry. */
+function droppedColumns(row: Row, kept: Row): string[] {
+  return Object.entries(row.extra)
+    .filter(([key, value]) => value.trim() !== '' && fold(value) !== fold(kept.extra[key] ?? ''))
+    .map(([key]) => key);
+}
+
+/** "The values in "Source" on line 2 were not kept." for each losing row with values the kept row lacks. */
+function droppedSentence(dropped: { line: number; columns: string[] }[]): string {
+  if (dropped.length === 0) return '';
+  const columns = [...new Set(dropped.flatMap((d) => d.columns))];
+  return (
+    ` The ${columns.length === 1 ? 'value' : 'values'} in ${joinList(columns.map(quoted), columns.length)} on ` +
+    `${lineList(dropped.map((d) => d.line))} ${dropped.length === 1 && columns.length === 1 ? 'was' : 'were'} not kept.`
+  );
+}
+
+export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheckEntry[]; droppedExtraLines: number[] } {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
     const group = groups.get(row.id);
@@ -87,6 +104,7 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
   const merged: Merged[] = [];
   const duplicates: DataCheckEntry[] = [];
   const conflicts: DataCheckEntry[] = [];
+  const droppedExtraLines: number[] = [];
 
   for (const group of groups.values()) {
     const bySignature = new Map<string, Variant>();
@@ -119,13 +137,20 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
     const sourceRows = group.map((r) => r.line).sort((a, b) => a - b);
 
     if (variants.length > 1) {
+      const dropped = variants
+        .filter((v) => v !== winner)
+        .flatMap((v) => v.rows)
+        .map((row) => ({ line: row.line, columns: droppedColumns(row, kept) }))
+        .filter((d) => d.columns.length > 0)
+        .sort((a, b) => a.line - b.line);
+      droppedExtraLines.push(...dropped.map((d) => d.line));
       const job = kept.jobTitle ? ` (${kept.jobTitle})` : '';
       conflicts.push({
         kind: 'conflicting-rows',
         message:
           `${kept.candidateName || 'A candidate with no name'}${job} appears on ${plural(sourceRows.length, 'line')} ` +
           `with different details: ${joinList(variants.map(describeVariant), variants.length)}.`,
-        action: `We kept ${kept.status ? quoted(kept.status) : 'the row'} from ${lineList([winner.lastLine])} because ${whyKept(winner, variants)}.`,
+        action: `We kept ${kept.status ? quoted(kept.status) : 'the row'} from ${lineList([winner.lastLine])} because ${whyKept(winner, variants)}.${droppedSentence(dropped)}`,
         rows: sourceRows,
       });
     }
@@ -149,5 +174,5 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
   }
 
   merged.sort((a, b) => a.application.sourceRows[0] - b.application.sourceRows[0]);
-  return { merged, dataCheck: [...duplicates, ...conflicts] };
+  return { merged, dataCheck: [...duplicates, ...conflicts], droppedExtraLines: droppedExtraLines.sort((a, b) => a - b) };
 }

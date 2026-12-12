@@ -56,34 +56,60 @@ function readScore(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function columnEntries(columns: ColumnMap, profile: CustomerProfile, surplusLines: number[]): DataCheckEntry[] {
-  // One entry covers unknown columns, columns set aside in a clash, and values beyond the last heading.
+interface ColumnFindings {
+  /** Lines with values beyond the last heading. */
+  surplusLines: number[];
+  /** Lines whose extra values were not kept because another row for the same Application won. */
+  droppedExtraLines: number[];
+  /** Assessment Scores that are not blank but not a number. */
+  unreadableScores: { line: number; raw: string }[];
+}
+
+/**
+ * One entry covers every value we keep or set aside without using it: unknown columns, columns set
+ * aside in a clash, values beyond the last heading, and Assessment Scores we can't read.
+ * Unreadable scores go here because there is no Data Check kind for them, and this is the entry
+ * that already means "values in the file that don't decide anything".
+ */
+function columnEntries(columns: ColumnMap, profile: CustomerProfile, found: ColumnFindings): DataCheckEntry[] {
+  const { surplusLines, droppedExtraLines, unreadableScores } = found;
   const messages: string[] = [];
   const actions: string[] = [];
   if (columns.unknown.length > 0) {
     messages.push(
       `The file has ${plural(columns.unknown.length, 'column')} we don't use: ${joinList(columns.unknown.map(quoted), columns.unknown.length)}.`,
     );
-    actions.push('We kept the values with each application but did not use them to decide anything.');
   }
   for (const clash of columns.clashes) {
     messages.push(
       `More than one column could be the ${fieldLabel(profile, clash.field)}: ` +
         `${joinList([clash.used, ...clash.others].map(quoted))}.`,
     );
-    actions.push(`We used ${quoted(clash.used)} and kept ${joinList(clash.others.map(quoted))} with each application without using it.`);
+    actions.push(`We used ${quoted(clash.used)} rather than ${joinList(clash.others.map(quoted), clash.others.length, 'or')}.`);
   }
   if (surplusLines.length > 0) {
     messages.push(
       `${plural(surplusLines.length, 'row has', 'rows have')} more values than the file has column names (${lineList(surplusLines)}).`,
     );
+  }
+  if (messages.length > 0) {
+    const except = droppedExtraLines.length
+      ? `, except on ${lineList(droppedExtraLines)}, where another row for the same application was kept instead (see the note on conflicting rows),`
+      : '';
+    actions.push(`We kept these values with the applications they belong to${except} but did not use them to decide anything.`);
+  }
+  if (unreadableScores.length > 0) {
+    const label = fieldLabel(profile, 'assessmentScore');
+    messages.push(
+      `We couldn't read ${unreadableScores.length === 1 ? `the ${label}` : `${unreadableScores.length} ${label}s`}: ` +
+        `${joinList(unreadableScores.map((s) => `${quoted(s.raw)} (${lineList([s.line])})`))}.`,
+    );
     actions.push(
-      `We kept the extra values with ${surplusLines.length === 1 ? 'that application' : 'those applications'} but did not use them to decide anything.`,
+      `We left ${unreadableScores.length === 1 ? 'that score' : 'those scores'} blank. The ${label} does not affect whether an application is Stuck.`,
     );
   }
-  return messages.length
-    ? [{ kind: 'unknown-column', message: messages.join(' '), action: actions.join(' '), rows: surplusLines }]
-    : [];
+  const rows = [...new Set([...surplusLines, ...unreadableScores.map((s) => s.line)])].sort((a, b) => a - b);
+  return messages.length ? [{ kind: 'unknown-column', message: messages.join(' '), action: actions.join(' '), rows }] : [];
 }
 
 export function parseExport(csvText: string, profile: CustomerProfile): ParseResult {
@@ -144,6 +170,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
   // Values beyond the last heading. Blank ones (e.g. a trailing comma) are ignored.
   const surplus = surplusKeys(header, columns.extras, records.reduce((n, r) => Math.max(n, r.cells.length), header.length));
   const surplusLines: number[] = [];
+  const unreadableScores: ColumnFindings['unreadableScores'] = [];
 
   const rows: Row[] = records.map(({ line, cells }) => {
     const candidateName = tidy(cell(cells, 'candidateName'));
@@ -157,6 +184,9 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     }
     if (cells.slice(header.length).some((c) => c.trim() !== '')) surplusLines.push(line);
     const rawDate = cell(cells, 'statusDate');
+    const rawScore = cell(cells, 'assessmentScore');
+    const assessmentScore = readScore(rawScore);
+    if (assessmentScore === null && rawScore.trim() !== '') unreadableScores.push({ line, raw: tidy(rawScore) });
     return {
       line,
       id: `${candidateKey}|${fold(jobTitle)}`,
@@ -168,12 +198,12 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
       status: cell(cells, 'status').trim(),
       rawDate,
       statusDate: readDate(rawDate, reading),
-      assessmentScore: readScore(cell(cells, 'assessmentScore')),
+      assessmentScore,
       extra,
     };
   });
 
-  const { merged, dataCheck: mergeEntries } = mergeRows(rows);
+  const { merged, dataCheck: mergeEntries, droppedExtraLines } = mergeRows(rows);
   const applications = merged.map((m) => m.application);
 
   // Slash dates the file could not settle.
@@ -211,7 +241,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
           message: `${plural(noEmail.length, 'application has', 'applications have')} no email address: ${joinList(
             [...new Set(noEmail.map((m) => m.application.candidateName || 'a candidate with no name'))],
           )}.`,
-          action: 'We matched their rows by name instead, so two different people with the same name would be treated as one.',
+          action: 'We matched their rows by name instead, so two different Candidates with the same name would be treated as one.',
           rows: noEmail.flatMap((m) => m.application.sourceRows).sort((a, b) => a - b),
         },
       ]
@@ -267,7 +297,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
   return {
     applications,
     dataCheck: [
-      ...columnEntries(columns, profile, surplusLines),
+      ...columnEntries(columns, profile, { surplusLines, droppedExtraLines, unreadableScores }),
       ...dateOrderEntries,
       ...blankEntry,
       ...mergeEntries,
