@@ -145,6 +145,12 @@ describe('workspace', () => {
     expect(screen.getByText('lines read').nextSibling?.textContent).toBe('47');
   });
 
+  it("the Undated section's sentence reads correctly: no count in front of 'these'", async () => {
+    await dropSample();
+    // Dana Wu has 2 Undated Applications in the sample.
+    expect(managerPage('Dana Wu').textContent).toContain("We can't tell how long these Applications have been waiting.");
+  });
+
   it('selecting a manager in the sidebar shows only their list', async () => {
     const user = userEvent.setup();
     await dropSample();

@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { renderEmail, type IsoDate, type StuckList } from '../core';
 import { primaryButton, secondaryButton, textInput } from './buttons';
 import CandidatesTable, { PAGE_SIZE } from './CandidatesTable';
-import { count, plural } from './format';
+import { count } from './format';
 import { copyText, downloadFile, draftFileName } from './output';
 import Tabs from './Tabs';
 
@@ -121,7 +121,7 @@ export default function ManagerPage({ list, asOfDate, email, onEmailChange, onDr
                       Check these: no date recorded
                     </h3>
                     <p className="mb-3 text-sm text-slate-600">
-                      We can't tell how long {plural(list.undated.length, 'this Application has', 'these Applications have')}{' '}
+                      We can't tell how long {list.undated.length === 1 ? 'this Application has' : 'these Applications have'}{' '}
                       been waiting.
                     </p>
                     <CandidatesTable
