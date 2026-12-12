@@ -35,7 +35,7 @@ for n in $(gh pr list --state all --limit 100 --json number -q '.[].number'); do
 done
 
 # 4. Checksums of the copied session files, to show they are unedited.
-(cd "$dest/sessions" && find . -type f | sort | xargs shasum -a 256) > "$dest/SHA256SUMS"
+(cd "$dest" && find sessions sandcastle-gate-logs -type f | sort | xargs shasum -a 256) > "$dest/SHA256SUMS"
 
 # 5. The index.
 python3 - "$dest" <<'EOF'
@@ -45,6 +45,7 @@ known = {
     "84fb8336": "Interactive: repo setup (skills, issue tracker, labels)",
     "0a68e5c6": "Interactive: grilling the brief, Spec and Issues, then reviewing every Run, PR and the UI",
     "78e128b6": "Interactive: UI grilling session, three prototype variants, Issues 08 and 09",
+    "d01cbc3a": "Interactive: retro of Issues 01–09 and their agent sessions (retro-findings.md)",
 }
 rows = []
 for f in sorted(os.listdir(os.path.join(dest, "sessions"))):
@@ -84,7 +85,7 @@ rows.sort()
 with open(os.path.join(dest, "INDEX.md"), "w") as out:
     out.write("# Agent logs\n\n")
     out.write("Raw, unedited Claude Code transcripts (JSON Lines, one event per line), copied byte for byte from `~/.claude/projects/`. ")
-    out.write("`SHA256SUMS` lists their checksums. Times are UTC.\n\n")
+    out.write("`SHA256SUMS` lists their checksums: run `shasum -a 256 -c SHA256SUMS` in this folder to check them. Times are UTC.\n\n")
     out.write("- `sessions/`: every session in this repo, in the table below. Subagent transcripts are in `sessions/<session id>/subagents/`.\n")
     out.write("- `sandcastle-gate-logs/`: the Gate's output (typecheck, tests, build) for each Run that reached it.\n")
     out.write("- `pull-requests/`: each Pull Request's title, body and comments as GitHub has them.\n\n")

@@ -1,0 +1,95 @@
+Issue 04, branch issue/04-fixtures-and-evidence at 0310909
+Gate passed
+PATH=/Users/antonlayug/.nvm/versions/node/v22.23.1/bin:/Users/antonlayug/.local/bin:/Users/antonlayug/.nvm/versions/node/v22.23.1/bin:/opt/homebrew/opt/mysql-client/bin:/usr/local/mysql/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/antonlayug/.local/bin:/Library/Frameworks/Python.framework/Versions/3.13/bin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/opt/homebrew/bin:/Applications/Ghostty.app/Contents/MacOS
+
+$ npm ci --no-audit --no-fund
+
+added 62 packages in 770ms
+(exit code 0)
+$ npm test
+
+> stuck-candidates@0.1.0 test
+> vitest run
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:19:30). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/private/var/folders/vc/q4cc4q0d7wlby9s98549rf400000gn/T/sandcastle-pro-worktree-CoeTc1/worktree[39m
+
+ [32m✓[39m src/core/boundary.test.ts [2m([22m[2m14 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/core/e2e/sample.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+
+----- Subject: Stuck candidates for Mike Torres — week of Mon 30 Nov 2026
+Hi Mike,
+
+These candidates have been waiting too long for a next step (as of Mon 30 Nov 2026).
+
+Kai Brown (kai.brown@example.com)
+  - Plumber: Invited to interview, never booked (19 days)
+    Next: Call them to book an interview time
+
+Hana Lee (hana.lee@example.com)
+  - HVAC Technician: Assessment has not been completed (18 days)
+    Next: Check the assessment was sent; resend or nudge the candidate
+
+Rosa Lopez (rosa.lopez@example.com)
+  - HVAC Technician: Finished the assessment, nobody has called (18 days)
+    Next: Call the candidate
+  - Plumber: Interviewed, no decision recorded (13 days)
+    Next: Record the interview outcome: offer or reject
+
+Lena Lee (lena.lee@example.com)
+  - Plumber: Invited to interview, never booked (15 days)
+    Next: Call them to book an interview time
+
+Check these: no date recorded
+We can't tell how long these have been waiting. Please check whether they need action.
+
+Carla Nguyen (carla.nguyen@example.com)
+  - HVAC Technician: Interviewed, no decision recorded
+    Next: Record the interview outcome: offer or reject
+
+Lena Lee (lena.lee@example.com)
+  - HVAC Technician: Invited to interview, never booked
+    Next: Call them to book an interview time
+
+Thanks,
+Office Manager
+-----
+ [32m✓[39m src/core/evaluate.test.ts [2m([22m[2m29 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m src/core/email.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m src/core/e2e/fixtures.test.ts [2m([22m[2m46 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m src/core/profile.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/core/parse.test.ts [2m([22m[2m61 tests[22m[2m)[22m[32m 141[2mms[22m[39m
+
+large.csv: 12000 lines parsed and evaluated in 67 ms
+ [32m✓[39m src/core/e2e/large.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 121[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m8 passed[39m[22m[90m (8)[39m
+[2m      Tests [22m [1m[32m175 passed[39m[22m[90m (175)[39m
+[2m   Start at [22m 20:34:09
+[2m   Duration [22m 564ms[2m (transform 50%, import 25%, tests 24%, worker 2%)[22m
+
+(exit code 0)
+$ npm run build
+
+> stuck-candidates@0.1.0 build
+> tsc -b && vite build
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - `__dirname` (vite.config.ts:19:30). Use `import.meta.dirname` instead
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 16 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-DGBBa_eC.js
+[plugin vite:singlefile] Inlining: style-BobQAAqS.css
+computing gzip size...
+dist/index.html  224.57 kB │ gzip: 70.47 kB
+
+✓ built in 80ms
+(exit code 0)

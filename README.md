@@ -79,6 +79,7 @@ Each list shows 50 candidates at a time; click **Show 50 more** for the rest. Th
 - [`docs/next-and-reuse.md`](docs/next-and-reuse.md): what I'd build next, and what carries over to other customers.
 - [`docs/evidence/`](docs/evidence/): test output and screenshots of the page with the sample and each messy test file, including a 12,000-line export.
 - [`agent-logs/`](agent-logs/): the raw, unedited agent sessions. `INDEX.md` says which session is which.
+- [`.scratch/stuck-candidates/retro-findings.md`](.scratch/stuck-candidates/retro-findings.md): my retro of the agent workflow after Issues 01–09: what went wrong in the agent setup, and what I'd fix for version 2.
 
 ### Run it from source
 
