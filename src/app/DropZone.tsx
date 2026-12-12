@@ -1,16 +1,16 @@
-import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { focusRing } from './buttons';
 
 interface Props {
-  fileName: string | null;
-  problem: { message: string; action?: string } | null;
+  /** Id of the element explaining the last file's problem, if any. */
+  describedBy?: string;
   onFile: (file: File) => void;
 }
 
-/** Drag a CSV here, or click / press Enter to choose one. */
-export default function DropZone({ fileName, problem, onFile }: Props) {
+/** Drag a CSV here, or click / press Enter or Space to choose one. */
+export default function DropZone({ describedBy, onFile }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const problemId = useId();
 
   const choose = () => input.current?.click();
 
@@ -29,11 +29,11 @@ export default function DropZone({ fileName, problem, onFile }: Props) {
   };
 
   return (
-    <section aria-label="Choose your Export">
+    <>
       <div
         role="button"
         tabIndex={0}
-        aria-describedby={problem ? problemId : undefined}
+        aria-describedby={describedBy}
         onClick={choose}
         onKeyDown={onKeyDown}
         onDragOver={(e) => {
@@ -42,23 +42,15 @@ export default function DropZone({ fileName, problem, onFile }: Props) {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`cursor-pointer rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-300 ${
-          dragging ? 'border-sky-500 bg-sky-50' : 'border-slate-300 bg-white hover:border-slate-400'
+        className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-colors ${focusRing} ${
+          dragging ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300 bg-white hover:border-indigo-400 hover:bg-indigo-50/40'
         }`}
       >
-        {fileName ? (
-          <>
-            <p className="font-medium text-slate-800">
-              Showing <span className="font-semibold">{fileName}</span>
-            </p>
-            <p className="mt-1 text-sm text-slate-600">Drop a different file here, or click to choose one.</p>
-          </>
-        ) : (
-          <>
-            <p className="font-medium text-slate-800">Drop your Discovered export (.csv) here</p>
-            <p className="mt-1 text-sm text-slate-600">or click to choose the file</p>
-          </>
-        )}
+        <span aria-hidden="true" className="grid h-12 w-12 place-items-center rounded-full bg-indigo-100 text-2xl text-indigo-700">
+          ↑
+        </span>
+        <span className="mt-4 text-lg font-semibold text-slate-900">Drop your Discovered Export (.csv) here</span>
+        <span className="mt-1 text-sm text-slate-600">or click to choose the file</span>
       </div>
       <input
         ref={input}
@@ -73,12 +65,6 @@ export default function DropZone({ fileName, problem, onFile }: Props) {
           e.target.value = '';
         }}
       />
-      {problem && (
-        <div id={problemId} role="alert" className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
-          <p>{problem.message}</p>
-          {problem.action && <p className="mt-1 text-sm">{problem.action}</p>}
-        </div>
-      )}
-    </section>
+    </>
   );
 }

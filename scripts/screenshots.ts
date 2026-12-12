@@ -16,17 +16,19 @@ const fixtures = resolve(root, 'src/core/fixtures');
 interface Shot {
   csv: string;
   out: string;
-  /** large.csv renders about 780,000 px tall; a full-page screenshot of that crashes Chrome. */
-  fullPage: boolean;
+  /** What to open after the file loads; by default the page as it first appears. */
+  open?: 'email-preview' | 'data-check';
 }
 
 const shots: Shot[] = [
-  { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample.png', fullPage: true },
-  { csv: resolve(fixtures, 'missing-fields.csv'), out: 'missing-fields.png', fullPage: true },
-  { csv: resolve(fixtures, 'duplicates.csv'), out: 'duplicates.png', fullPage: true },
-  { csv: resolve(fixtures, 'reordered-extra-columns.csv'), out: 'reordered-extra-columns.png', fullPage: true },
-  { csv: resolve(fixtures, 'empty.csv'), out: 'empty.png', fullPage: true },
-  { csv: resolve(fixtures, 'large.csv'), out: 'large.png', fullPage: false },
+  { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample.png' },
+  { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample-email-preview.png', open: 'email-preview' },
+  { csv: resolve(fixtures, 'missing-fields.csv'), out: 'missing-fields.png' },
+  { csv: resolve(fixtures, 'missing-fields.csv'), out: 'missing-fields-data-check.png', open: 'data-check' },
+  { csv: resolve(fixtures, 'duplicates.csv'), out: 'duplicates.png' },
+  { csv: resolve(fixtures, 'reordered-extra-columns.csv'), out: 'reordered-extra-columns.png' },
+  { csv: resolve(fixtures, 'empty.csv'), out: 'empty.png' },
+  { csv: resolve(fixtures, 'large.csv'), out: 'large.png' },
 ];
 
 // large.csv is not committed; generate it.
@@ -55,19 +57,26 @@ try {
     await tab.getByRole('heading', { name: 'Stuck Candidates' }).waitFor();
     await tab.getByLabel('Choose a CSV file').setInputFiles(shot.csv);
 
-    // Either the Report appears, or the drop zone explains why the file can't be used.
-    const summary = tab.getByRole('region', { name: 'Summary' });
+    // Either the workspace appears, or the start screen explains why the file can't be used.
+    const lists = tab.getByRole('navigation', { name: 'Lists' });
     const alert = tab.getByRole('alert');
-    await summary.or(alert).first().waitFor({ timeout: 60_000 });
+    await lists.or(alert).first().waitFor({ timeout: 60_000 });
 
-    // Open the Data Check so the screenshot shows what was found.
-    const dataCheck = tab.locator('details[aria-label="Data Check"]');
-    if ((await dataCheck.count()) > 0) await dataCheck.evaluate((d) => ((d as HTMLDetailsElement).open = true));
+    if (shot.open === 'email-preview') {
+      await tab.getByRole('tab', { name: 'Email preview' }).click();
+      await tab.locator('iframe').waitFor();
+    }
+    if (shot.open === 'data-check') {
+      await lists.getByRole('button', { name: /^Data Check/ }).click();
+      // Open every group so the screenshot shows each entry.
+      const groups = tab.getByRole('region', { name: 'Data Check' }).locator('button[aria-expanded="false"]');
+      for (const group of await groups.all()) await group.click();
+    }
 
     const path = resolve(outDir, shot.out);
-    await tab.screenshot({ path, fullPage: shot.fullPage });
-    const shown = (await summary.count()) > 0 ? 'Report' : `message: ${(await alert.innerText()).replace(/\s+/g, ' ')}`;
-    console.log(`${shot.out}: ${shown}${shot.fullPage ? '' : ' (viewport only)'}`);
+    await tab.screenshot({ path, fullPage: true });
+    const shown = (await lists.count()) > 0 ? `workspace${shot.open ? ` (${shot.open})` : ''}` : `message: ${(await alert.innerText()).replace(/\s+/g, ' ')}`;
+    console.log(`${shot.out}: ${shown}`);
     if (errors.length > 0) {
       failed = true;
       console.error(`  errors on the page: ${errors.join(' | ')}`);
