@@ -1,6 +1,6 @@
 # 09: UI redesign: the workspace layout
 
-Status: ready-for-human
+Status: awaiting-merge
 Blocked by: 06, 08
 Spec: .scratch/stuck-candidates/spec.md
 Prototype: branch `prototype/ui-variants` (variant A, plus pieces of B and C; run `npm run prototype` on that branch)
@@ -78,3 +78,5 @@ Usage: Implementer 128 input, 75,770 output, 165,035 cache creation, 7,494,734 c
 - 936e142: the Undated sentence read "2 these Applications have"; fixed, with a test.
 - dbbd1f0: `scripts/screenshots.ts` timed out opening Data Check groups (the locator shrinks as groups open) and caught chevrons mid-animation; fixed. Regenerated every screenshot (including the two new ones), `test-output.txt` and `release/stuck-candidates.html`. 236 tests pass. Checked at 1440 and 768 px: no page overflow, no page errors.
 - Still open (non-critical): the Data Check group badge counts entries, not Applications; email addresses wrap mid-word in the table.
+
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/8
