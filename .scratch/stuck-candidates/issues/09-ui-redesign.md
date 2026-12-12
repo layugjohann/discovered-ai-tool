@@ -37,7 +37,7 @@ Decided in: the UI grilling session of 2026-12-12 (findings and decisions in `.s
 - [ ] New tests: the sample button loads the sample. Selecting a manager in the sidebar shows only their list. "Show 50 more" pages through a list of more than 50. The Drafted ✓ mark appears after a download. Data Check groups expand and page.
 - [ ] Keyboard accessible: sidebar, tabs, popover and Show more are all reachable. Readable at 1440px, 1280px and 768px.
 - [ ] `noNetwork.test.ts` still passes, and the build stays a single file.
-- [ ] **Evidence:** re-run `scripts/screenshots.ts`. `large.csv` now gets a **full-page** screenshot like the rest (remove the viewport-only exception and its comment). Add screenshots of the Email preview tab and the Data Check page for `missing-fields.csv`. Update the README where it describes the page.
+- [ ] **Evidence:** re-run `scripts/screenshots.ts`. `large.csv` now gets a **full-page** screenshot like the rest (remove the viewport-only exception and its comment). Add screenshots of the Email preview tab and the Data Check page for `missing-fields.csv`. Update the README where it describes the page. Also fix two README findings carried over from Issue 06: use "line", not "row", in the Office Manager section, and note that the GitHub Pages link works only once Pages is enabled.
 - [ ] Mark each finding in `ui-refinement-findings.md` as fixed, with this Pull Request's link.
 
 ## Comments
