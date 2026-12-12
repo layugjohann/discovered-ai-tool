@@ -1,1 +1,2 @@
-@import "tailwindcss";
+/* Scan only src/ for class names, so README, docs and the committed release/ copy don't change the build. */
+@import "tailwindcss" source("../");

@@ -1,2 +1,5 @@
 # Fixtures are test evidence: keep their bytes (BOM, CRLF, missing final newlines) exactly as written.
 src/core/fixtures/*.csv -text
+
+# The committed build is a download, not source: no line-ending changes, no text diffs.
+release/*.html -text -diff
