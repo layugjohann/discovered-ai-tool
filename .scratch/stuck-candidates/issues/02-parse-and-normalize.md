@@ -1,6 +1,6 @@
 # 02: Parse and normalize the Export, with the Data Check
 
-Status: awaiting-merge
+Status: done
 Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/2
 Blocked by: 01
 Spec: .scratch/stuck-candidates/spec.md
