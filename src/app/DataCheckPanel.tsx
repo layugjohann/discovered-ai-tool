@@ -9,6 +9,7 @@ const KIND_TITLES: Record<DataCheckKind, string> = {
   'conflicting-rows': 'Rows that disagree',
   'multiple-jobs': 'Candidates on more than one job',
   'missing-hiring-manager': 'No Hiring Manager',
+  'missing-status': 'No Status',
   'missing-status-date': 'No Status Date',
   'unreadable-date': "Dates we couldn't read",
   'date-order-assumed': 'Day and month order',
