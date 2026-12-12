@@ -1,25 +1,27 @@
 # Stuck Candidates
 
-> **Draft** for the human to rewrite before submission.
+Drop in your Monday export from Discovered and get one email per Hiring Manager, listing the candidates who have waited too long, why, and what to do next.
 
-Every Monday, this page turns your Discovered export into one ready-to-send email for each Hiring Manager. Each email lists the candidates who have been waiting too long, why, and what to do next.
+**Open it here:** https://layugjohann.github.io/discovered-ai-tool/
 
 ## For the Office Manager
 
-### Three steps
+### How to use it
 
-1. **Open the link** (https://layugjohann.github.io/discovered-ai-tool/; it works only once GitHub Pages is switched on for the repository), **or double-click `stuck-candidates.html`** on your computer. Download it once from [`release/stuck-candidates.html`](release/stuck-candidates.html) (click **Download raw file**).
-2. **Drag in your Monday export** (the CSV file from Discovered) onto the box that says "Drop your Discovered Export (.csv) here". You can also click the box to choose the file, or click **Try it with the sample file** to see how it works first.
-3. **Download each manager's email and send it.** The Hiring Managers are listed down the left. Click a name to see their Stuck List, then click **Download email draft**, open the file, check it and press Send. A ✓ **Drafted** mark appears next to each manager you have done, so you can see who is left. The **Email preview** tab shows the email before you download it.
+1. **Open the page.** Use the link above. If you'd rather keep a copy on your computer, download [`release/stuck-candidates.html`](release/stuck-candidates.html) (click **Download raw file**) and double-click it. It works offline.
+2. **Drop in your export.** Drag the CSV file from Discovered onto the box, or click the box to pick it. Not ready yet? Click **Try it with the sample file**.
+3. **Send each manager their list.** The Hiring Managers are listed on the left. Click a name, check their list, then click **Download email draft** and send it. A ✓ **Drafted** mark shows who you've done. The **Email preview** tab shows the email before you download it.
 
-   - **Outlook** opens the file as a new email ready to send.
-   - **Apple Mail** opens it as a received message, so you can't send it from there. Click **Copy email text** instead and paste it into a new email.
+Opening the downloaded email:
 
-Your file never leaves your computer. Nothing is uploaded, and the page works without the internet.
+- **Outlook** opens it as a new email, ready to send.
+- **Apple Mail** opens it as a received message, which you can't send. Click **Copy email text** instead and paste it into a new email.
 
-### What "stuck" means
+Your file stays on your computer. Nothing is uploaded.
 
-A Candidate is Stuck when they have been at the same step for longer than that step allows. Days are counted from the date in your file up to the newest date in your file. You can change that date with the **As of …** button at the top of the page (newest date in your file, today, or a date you pick). Each Candidate shows the days waited next to the step's Threshold, e.g. "11 days · Threshold 3".
+### When is a candidate "stuck"?
+
+When they've been at the same step longer than that step allows:
 
 | Step in Discovered | Stuck after | What the email says to do |
 |---|---|---|
@@ -31,82 +33,89 @@ A Candidate is Stuck when they have been at the same step for longer than that s
 | Offer Sent | 7 days | Follow up on the offer |
 | Rejected | never | Nothing |
 
-The page shows these rules under **Rules** in the left-hand list.
+The two 3-day steps are the cases you told us about: finished the assessment but nobody called, and invited to interview but never booked. Everything else uses your "more than a week".
 
-Candidates at a step that needs action but **with no date** are listed separately under "Check these: no date recorded". We can't tell how long they have waited, so please check them yourself.
+Days are counted up to the newest date in your file. To count up to today or another date, use the **As of …** button at the top. Each candidate shows how long they've waited next to the limit, for example "11 days · Threshold 3". The same rules are under **Rules** on the left.
 
-### What the Data Check tells you
+If a candidate has **no date** in the file, we can't tell how long they've waited. They're listed separately under "Check these: no date recorded", so you can look at them yourself.
 
-Exports are often messy. The page never quietly drops a Candidate. Instead, **Data Check** in the left-hand list shows every problem it found, grouped by kind, with what it did about each one and which lines of your file they are on (as ranges, e.g. "lines 4–9, 22"). Click a group to open it. For example:
+### Problems in your file
 
-- the same line appearing twice (kept once)
-- two different lines for the same Candidate and job (kept the newest one)
+Exports are messy, and the page never quietly drops anyone. **Data Check** on the left lists every problem it found, what it did about it, and which lines of your file it's on. For example:
+
+- the same line twice (kept once)
+- two different lines for the same candidate and job (kept the newest)
 - a missing or unreadable date
-- a step name the page doesn't recognise (shown, never counted as stuck)
-- a column it hasn't seen before (ignored, but kept)
+- a step name it doesn't know (shown, but never counted as stuck)
+- a column it hasn't seen before (ignored)
 - no Hiring Manager on a line
-- an Export that looks out of date: its newest date is more than a week before the date you are counting to (a yellow banner under the header also warns you)
+- an export that looks old (a yellow banner warns you too)
 
-If the file is empty, or is missing a column the page needs (name, job or step), the page tells you so right under the drop box, including which lines were skipped.
+If the file is empty, or is missing a column the page needs (name, job or step), the page tells you straight away.
 
-### Setting each manager's email address
+### Managers' email addresses
 
-Each manager's page has an **Email address** box next to the email buttons. Type their address once. This browser remembers it next week, and the downloaded email is addressed to them. An amber dot next to the manager's name in the left-hand list shows who still has no address.
+Type each manager's address once, in the **Email address** box on their page. This browser remembers it for next week. An amber dot on the left shows who still has no address.
 
 ### Jobs with no Hiring Manager
 
-Candidates who need action but have no Hiring Manager in your file appear under **Unassigned List** in the left-hand list, grouped by job. Type a manager's name in **Choose a Hiring Manager** and click **Assign**. Those candidates move onto that manager's list, and this browser remembers the choice for future weeks. Click **Undo** to take it back.
+Candidates who need action but have no manager are under **Unassigned List** on the left, grouped by job. Type a manager's name in **Choose a Hiring Manager** and click **Assign**; those candidates move to that manager's list. This browser remembers the choice. **Undo** takes it back.
 
 ### Big files
 
-Each manager's page shows 50 Candidates at a time; click **Show 50 more** for the next 50. The email names the 50 longest-waiting and counts the rest by step, so it stays short enough to read.
+Each list shows 50 candidates at a time; click **Show 50 more** for the rest. The email names the 50 who have waited longest and counts the others, so it stays short enough to read.
 
 ### Privacy
 
-- Everything happens inside your web browser. Your file is never sent anywhere.
-- Email addresses and job assignments are saved only in this browser on this computer. Another computer, or another browser, starts empty.
-- Nothing is emailed for you. You review and send each email yourself.
+- Everything happens in your browser. Your file is never sent anywhere.
+- Email addresses and job assignments are saved only in this browser, on this computer.
+- Nothing is sent for you. You check and send each email yourself.
 
-## For developers and reviewers
+## For reviewers
 
-### Commands
+### What to look at
 
-Needs Node 22.22 or later (the scripts run TypeScript directly with `node`, and the UI tests use jsdom, which needs 22.22).
+- [`docs/definition-of-done.md`](docs/definition-of-done.md): what "done" and "stuck" mean, written before I built anything, with my questions for the customer.
+- [`docs/next-and-reuse.md`](docs/next-and-reuse.md): what I'd build next, and what carries over to other customers.
+- [`docs/evidence/`](docs/evidence/): test output and screenshots of the page with the sample and each messy test file, including a 12,000-line export.
+- [`agent-logs/`](agent-logs/): the raw, unedited agent sessions. `INDEX.md` says which session is which.
+
+### Run it from source
+
+You need Node 22.22 or later.
 
 ```sh
-npm ci                 # install dependencies
-npm test               # run every test once (includes the 10,000-line timing)
-npm run build          # typecheck and build dist/stuck-candidates.html
+npm ci           # install
+npm test         # run all the tests, including the 10,000+ line timing check
+npm run build    # build dist/stuck-candidates.html
+```
+
+Then open `dist/stuck-candidates.html` in a browser. No server needed. On my machine, all three commands take under 10 seconds once packages are downloaded.
+
+Other commands:
+
+```sh
 npm run dev            # dev server with live reload
-npm run generate:large # write src/core/fixtures/large.csv (12,000 lines; not committed)
-npm run screenshots    # needs a build first and `npx playwright install chromium` once
+npm run generate:large # write the 12,000-line test file (not committed)
+npm run screenshots    # retake the screenshots (needs a build and `npx playwright install chromium` once)
 ```
 
-`npm run build` logs `dist/index.html`; a small plugin in `vite.config.ts` then renames it to `dist/stuck-candidates.html`. Open that file straight from disk; no server needed. A built copy is committed at `release/stuck-candidates.html`, and `.github/workflows/pages.yml` publishes `dist/` to GitHub Pages on every push to `main`. Pages has to be switched on in the repository settings first; until then the link above does not work.
+The build writes `dist/index.html`, and a small plugin in `vite.config.ts` renames it to `stuck-candidates.html`. Every push to `main` rebuilds the page and publishes it to GitHub Pages.
 
-### Evidence
-
-- `docs/evidence/test-output.txt`: full `npm test` output and timings for a clean `npm ci`, `npm test` and `npm run build`.
-- `docs/evidence/*.png`: full-page screenshots of the page after loading the sample and each messy fixture (including the 12,000-line `large.csv`), taken by `npm run screenshots` (`scripts/screenshots.ts`). `sample-email-preview.png` shows the Email preview tab, and `missing-fields-data-check.png` the Data Check page with every group open.
-
-### Project layout
+### How it's built
 
 ```
-profiles/default.json   the Customer Profile: column names, Statuses, Thresholds, Next Action wording
-src/core/               pure TypeScript rules: parse the Export, evaluate, render emails (no React, no DOM, no clock)
-  index.ts              the only entry point the UI uses
-  types.ts              the contracts (Application, Report, DataCheckEntry, ...)
-  fixtures/             messy CSVs used by the tests
-  e2e/                  end-to-end tests over the sample and every fixture, including the accounting check
-src/app/                the React page
-scripts/                large-file generator and screenshot script
-docs/                   definition of done, ADRs, the sample Export, evidence
-GLOSSARY.md             the words used in code, tests and on the page
-release/                a committed build for download
+profiles/default.json   the customer's settings: columns, steps, time limits, next-action wording
+src/core/               the rules: read the export, find who's stuck, write the emails (no UI)
+  fixtures/             messy test files
+  e2e/                  end-to-end tests, including "every line is accounted for"
+src/app/                the page (React)
+scripts/                large-file generator, screenshots, log collection
+docs/                   definition of done, decisions (ADRs), the sample export, evidence
+GLOSSARY.md             the words used in the code, the tests and on the page
+release/                a built copy to download
 ```
 
-### The Customer Profile
+Everything specific to this customer is in [`profiles/default.json`](profiles/default.json). No step names, time limits or column names are in the code. Another customer is a new settings file, not new code.
 
-Everything customer-specific lives in [`profiles/default.json`](profiles/default.json): which column headings mean what, which Statuses are open or closed, each Threshold, and the reason and Next Action wording. There are no status names, thresholds or column names in the code. To serve another customer, write a new profile; the core and the Data Check stay the same.
-
-See [`docs/definition-of-done.md`](docs/definition-of-done.md) for the rules and open questions, and [`docs/adr/0001-browser-only-no-server.md`](docs/adr/0001-browser-only-no-server.md) for why it runs in the browser only.
+It runs only in the browser, with no server, so candidate data never leaves the Office Manager's computer. [`docs/adr/0001-browser-only-no-server.md`](docs/adr/0001-browser-only-no-server.md) explains why.
