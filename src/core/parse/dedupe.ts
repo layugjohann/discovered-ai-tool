@@ -3,7 +3,7 @@ import type { Application, DataCheckEntry, IsoDate } from '../types';
 import { displayDate } from './dates';
 import { fold, joinList, lineList, plural, quoted } from './text';
 
-/** One non-blank data row, normalized. */
+/** One non-blank data line, normalized. */
 export interface Row {
   line: number;
   id: string;
@@ -125,7 +125,7 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
       const lines = v.rows.map((r) => r.line);
       duplicates.push({
         kind: 'duplicate-row',
-        message: `${v.rows.length} rows were exact copies of each other (${lineList(lines)}).`,
+        message: `${v.rows.length} lines were exact copies of each other.`,
         action: 'We kept one.',
         rows: lines,
       });
@@ -148,9 +148,9 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
       conflicts.push({
         kind: 'conflicting-rows',
         message:
-          `${kept.candidateName || 'A candidate with no name'}${job} appears on ${plural(sourceRows.length, 'line')} ` +
+          `${kept.candidateName || 'A Candidate with no name'}${job} appears on ${plural(sourceRows.length, 'line')} ` +
           `with different details: ${joinList(variants.map(describeVariant), variants.length)}.`,
-        action: `We kept ${kept.status ? quoted(kept.status) : 'the row'} from ${lineList([winner.lastLine])} because ${whyKept(winner, variants)}.${droppedSentence(dropped)}`,
+        action: `We kept ${kept.status ? `${quoted(kept.status)} from ` : ''}${lineList([winner.lastLine])} because ${whyKept(winner, variants)}.${droppedSentence(dropped)}`,
         rows: sourceRows,
       });
     }

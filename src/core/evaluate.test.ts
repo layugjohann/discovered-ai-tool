@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defaultProfile, evaluate } from './index';
 import type { DataCheckEntry, Report } from './index';
 import { app, parsed, sumOutcomes } from '../test/fakeParseResult';
+import { expectLineWording } from '../test/dataCheckText';
 
 const AS_OF = '2026-11-30';
 
@@ -92,6 +93,25 @@ describe('evaluate: Thresholds', () => {
     expect(unknown[0].rows).toEqual([3, 5]);
     expect(unknown[0].message).toContain('"Hired"');
     expect(unknown[1].rows).toEqual([4]);
+  });
+});
+
+describe('evaluate: missing Status', () => {
+  it('a blank Status gets a missing-status entry, not unknown-status; its outcome stays unknown-status', () => {
+    const report = run([
+      app({ candidateName: 'A', status: '', sourceRows: [3] }),
+      app({ candidateName: 'B', status: '  ', hiringManager: null, statusDate: null, sourceRows: [6] }),
+      app({ candidateName: 'C', status: 'Hired', sourceRows: [4] }),
+    ]);
+    expect(report.outcomes['unknown-status']).toBe(3);
+    expect(report.stuckLists).toEqual([]);
+    expect(report.unassigned).toEqual({ items: [], undated: [] });
+    const missing = report.dataCheck.filter((e) => e.kind === 'missing-status');
+    expect(missing).toEqual([
+      { kind: 'missing-status', message: '2 Applications have no Status.', action: expect.stringContaining('Stuck List'), rows: [3, 6] },
+    ]);
+    const unknown = report.dataCheck.filter((e) => e.kind === 'unknown-status');
+    expect(unknown.map((e) => [e.message, e.rows])).toEqual([['1 Application has the Status "Hired", which this tool doesn\'t know.', [4]]]);
   });
 });
 
@@ -249,5 +269,6 @@ describe('evaluate: Report', () => {
     for (const e of report.dataCheck) {
       expect(`${e.message} ${e.action}`).not.toMatch(/\b(null|undefined|parse|row index|invalid)\b/i);
     }
+    expectLineWording(report.dataCheck);
   });
 });

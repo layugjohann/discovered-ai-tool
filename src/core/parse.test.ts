@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { defaultProfile, parseExport } from './index';
 import type { CustomerProfile, DataCheckKind, ParseResult } from './types';
+import { expectLineWording } from '../test/dataCheckText';
 
 const sample = readFileSync(resolve(__dirname, '../../docs/samples/sample_export.csv'), 'utf8');
 
@@ -34,6 +35,7 @@ function expectPlainEnglish(r: ParseResult) {
       expect(text, `${e.kind}: ${text}`).not.toMatch(/\b(null|undefined|NaN|parse[ds]?|parsing|row index|index|regex|csv)\b|\[object/i);
     }
   }
+  expectLineWording(r.dataCheck);
 }
 
 describe('parseExport on the sample Export', () => {
@@ -59,7 +61,7 @@ describe('parseExport on the sample Export', () => {
     const dup = entries(r, 'duplicate-row');
     expect(dup).toHaveLength(1);
     expect(dup[0].rows).toEqual([5, 47]);
-    expect(dup[0].message).toBe('2 rows were exact copies of each other (lines 5 and 47).');
+    expect(dup[0].message).toBe('2 lines were exact copies of each other.');
     expect(dup[0].action).toBe('We kept one.');
   });
 
@@ -268,7 +270,7 @@ describe('file format', () => {
     expect(r.applications).toHaveLength(2);
     const [blank] = entries(r, 'blank-row');
     expect(blank.rows).toEqual([3, 4]);
-    expect(blank.message).toContain('lines 3 and 4');
+    expect(blank.message).toBe('2 lines were empty.');
     expect(r.dataRowCount).toBe(4);
     expectAccounting(r, [2, 3, 4, 5]);
     expectPlainEnglish(r);
@@ -283,7 +285,7 @@ describe('file format', () => {
     const unknown = entries(r, 'unknown-column');
     expect(unknown).toHaveLength(1);
     expect(unknown[0].rows).toEqual([3, 5]);
-    expect(unknown[0].message).toContain('lines 3 and 5');
+    expect(unknown[0].message).toBe('2 lines have more values than the file has column names.');
     expectPlainEnglish(r);
   });
 
@@ -403,7 +405,7 @@ describe('duplicates and conflicts', () => {
     const row = 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,';
     const r = parse(csv(HEADER, row, row, row));
     const [dup] = entries(r, 'duplicate-row');
-    expect(dup.message).toBe('3 rows were exact copies of each other (lines 2, 3 and 4).');
+    expect(dup.message).toBe('3 lines were exact copies of each other.');
     expect(dup.action).toBe('We kept one.');
   });
 
@@ -482,7 +484,7 @@ describe('fixes from the review of PRs #2 and #3', () => {
     const r = parse(csv('Candidate Name,Job Title,Status,Source', 'Ann Ng,Plumber,Rejected,Indeed,surprise', 'Bo Li,Plumber,Rejected,Referral'));
     const [entry] = entries(r, 'unknown-column');
     expect(entry.message).toContain('"Source"');
-    expect(entry.message).toContain('line 2');
+    expect(entry.message).toContain('1 line has more values than the file has column names.');
     expect(entry.action.match(/\bkept\b/g)).toHaveLength(1);
     expectPlainEnglish(r);
   });
@@ -511,8 +513,7 @@ describe('fixes from the review of PRs #2 and #3', () => {
     expect(conflict.action).toContain('line 2');
     const [unknown] = entries(r, 'unknown-column');
     // The unknown-column entry must not claim line 2's values were kept.
-    expect(unknown.action).toMatch(/except/);
-    expect(unknown.action).toContain('line 2');
+    expect(unknown.action).toMatch(/except where another line for the same Application was kept instead/);
     expectPlainEnglish(r);
   });
 
@@ -546,6 +547,42 @@ describe('fixes from the review of PRs #2 and #3', () => {
     expect(unknown[0].message).toContain('"n/a"');
     expect(unknown[0].rows).toEqual([2]);
     expect(unknown[0].action).toMatch(/blank/);
+    expectPlainEnglish(r);
+  });
+});
+
+describe('Data Check wording (Issue 08)', () => {
+  it('says "line", never "row", and does not repeat the lines the entry already lists', () => {
+    const r = parse(
+      csv(
+        HEADER,
+        'Ann Ng,ann@example.com,Plumber,Dana,Offer Sent,2026-11-01,',
+        '',
+        'Ann Ng,ann@example.com,Plumber,Dana,Offer Sent,2026-11-01,',
+        'Bo Li,,Plumber,Dana,Offer Sent,,',
+        'Cy Do,cy@example.com,Plumber,Dana,Offer Sent,next week,',
+        'Di Wu,di@example.com,Plumber,Dana,Offer Sent,11/3/2026,',
+        'Ed Fox,ed@example.com,Plumber,Dana,Offer Sent,2026-11-01,n/a,surprise',
+        'Flo Kay,flo@example.com,Plumber,Dana,New candidate,2026-11-01,',
+        'Flo Kay,flo@example.com,Plumber,Dana,Offer Sent,2026-11-05,',
+      ),
+    );
+    expect(kinds(r)).toEqual(
+      new Set(['blank-row', 'duplicate-row', 'conflicting-rows', 'missing-email', 'missing-status-date', 'unreadable-date', 'date-order-assumed', 'unknown-column']),
+    );
+    expectPlainEnglish(r);
+    expect(entries(r, 'missing-status-date')[0].message).toBe('1 Application has no Status Date: Bo Li (Plumber).');
+    expect(entries(r, 'unreadable-date')[0].message).toBe('We couldn\'t read the Status Date "next week" for Cy Do (Plumber).');
+    // Line numbers that say which line is which stay.
+    expect(entries(r, 'conflicting-rows')[0].action).toContain('We kept "Offer Sent" from line 10');
+  });
+
+  it('names the line of each value when one entry covers several kinds of line', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,a@example.com,Plumber,Dana,Offer Sent,2026-11-01,n/a', 'Bo Li,b@example.com,Plumber,Dana,Offer Sent,2026-11-01,70,surprise'));
+    const [unknown] = entries(r, 'unknown-column');
+    expect(unknown.rows).toEqual([2, 3]);
+    expect(unknown.message).toContain('1 line has more values than the file has column names (line 3).');
+    expect(unknown.message).toContain('"n/a" (line 2)');
     expectPlainEnglish(r);
   });
 });

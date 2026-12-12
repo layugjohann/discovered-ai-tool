@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { expect } from 'vitest';
 import { defaultProfile, evaluate, parseExport } from '../index';
 import type { DataCheckKind, IsoDate, ParseResult, Report, StuckItem } from '../index';
+import { expectLineWording } from '../../test/dataCheckText';
 
 export const AS_OF: IsoDate = '2026-11-30';
 
@@ -47,6 +48,7 @@ export function expectPlainEnglish(report: Report) {
       expect(text, `${e.kind}: ${text}`).not.toMatch(/\b\d{4}-\d{2}-\d{2}\b/);
     }
   }
+  expectLineWording(report.dataCheck);
 }
 
 /** [candidateName, jobTitle, daysStuck] for each item, in order. */

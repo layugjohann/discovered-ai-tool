@@ -37,13 +37,13 @@ export type DataCheckKind =
   | 'empty-file' | 'missing-required-column' | 'unknown-column'
   | 'blank-row' | 'duplicate-row' | 'conflicting-rows' | 'multiple-jobs'
   | 'missing-hiring-manager' | 'missing-status-date' | 'unreadable-date'
-  | 'date-order-assumed' | 'future-date' | 'unknown-status' | 'missing-email'
+  | 'date-order-assumed' | 'future-date' | 'unknown-status' | 'missing-status' | 'missing-email'
   | 'stale-export';
 
 export interface DataCheckEntry {
   kind: DataCheckKind;
   message: string;   // plain English for the Office Manager, no jargon
-  action: string;    // what the tool did about it, e.g. "Kept the newest row"
+  action: string;    // what the tool did about it, e.g. "Kept the newest line"
   rows: number[];    // CSV line numbers; [] when file-level
 }
 
