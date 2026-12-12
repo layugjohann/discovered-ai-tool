@@ -17,11 +17,11 @@ interface CandidateGroup {
 function byCandidate(items: StuckItem[]): CandidateGroup[] {
   const groups = new Map<string, CandidateGroup>();
   for (const item of items) {
-    const a = item.application;
-    let group = groups.get(a.candidateKey);
+    const { candidateKey, candidateName, email } = item.application;
+    let group = groups.get(candidateKey);
     if (!group) {
-      group = { name: a.candidateName, email: a.email, items: [] };
-      groups.set(a.candidateKey, group);
+      group = { name: candidateName, email, items: [] };
+      groups.set(candidateKey, group);
     }
     group.items.push(item);
   }
@@ -37,19 +37,22 @@ const count = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
  */
 function moreLine(rest: StuckItem[], what: string): string | null {
   if (rest.length === 0) return null;
-  const byStatus = new Map<string, { status: string; n: number }>();
+  const byStatus = new Map<string, { status: string; key: string; n: number }>();
   for (const item of rest) {
     const status = oneLine(item.application.status);
     const key = status.toLowerCase();
-    const entry = byStatus.get(key) ?? { status, n: 0 };
+    const entry = byStatus.get(key) ?? { status, key, n: 0 };
     entry.n++;
     byStatus.set(key, entry);
   }
   const statuses = [...byStatus.values()]
-    .sort((a, b) => b.n - a.n || a.status.localeCompare(b.status))
+    .sort((a, b) => b.n - a.n || byName(a.key, b.key))
     .map((s) => `${count(s.n)} ${s.status}`);
   return `…and ${count(rest.length)} more ${what}${rest.length === 1 ? '' : 's'}: ${statuses.join(', ')}.`;
 }
+
+/** Compares by UTF-16 code units, not `localeCompare`, so the draft is the same on every machine (as `count` is). */
+const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -71,7 +74,7 @@ export function renderEmail(
   const manager = oneLine(list.hiringManager);
   const firstName = manager.split(' ')[0] || manager;
   const week = formatLongDate(mondayOf(opts.asOfDate));
-  const subject = `Stuck candidates for ${manager} — week of ${week}`;
+  const subject = `Stuck Candidates for ${manager} — week of ${week}`;
   const to = opts.to === null ? null : oneLine(opts.to) || null;
   const fromName = opts.fromName ? oneLine(opts.fromName) : '';
 
@@ -82,8 +85,8 @@ export function renderEmail(
   const moreUndated = moreLine(list.undated.slice(EMAIL_CAP), 'Undated Application');
   const intro =
     stuck.length > 0
-      ? `${stuck.length === 1 ? 'This candidate has' : 'These candidates have'} been waiting too long for a next step (as of ${formatLongDate(opts.asOfDate)}).`
-      : `No candidates are overdue this week, but some have no date recorded (as of ${formatLongDate(opts.asOfDate)}).`;
+      ? `${stuck.length === 1 ? 'This Candidate has' : 'These Candidates have'} been waiting too long for a next step (as of ${formatLongDate(opts.asOfDate)}).`
+      : `No Candidates are Stuck this week, but some have no date recorded (as of ${formatLongDate(opts.asOfDate)}).`;
   const undatedHeading = 'Check these: no date recorded';
   const undatedIntro = "We can't tell how long these have been waiting. Please check whether they need action.";
   const signOff = 'Thanks';

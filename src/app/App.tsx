@@ -1,14 +1,27 @@
 import { useMemo, useState } from 'react';
-import { defaultProfile, evaluate, parseExport, type CustomerProfile, type IsoDate, type ParseResult } from '../core';
-import AsOfBar, { type AsOfChoice } from './AsOfBar';
-import DataCheckPanel from './DataCheckPanel';
-import DropZone from './DropZone';
-import ManagerCard from './ManagerCard';
-import RulesInUse from './RulesInUse';
-import SummaryBar from './SummaryBar';
-import UnassignedCard from './UnassignedCard';
+import {
+  defaultProfile,
+  evaluate,
+  parseExport,
+  type CustomerProfile,
+  type IsoDate,
+  type ParseResult,
+  type Report,
+} from '../core';
+import sampleExport from '../../docs/samples/sample_export.csv?raw';
+import { resolveAsOf, type AsOfChoice } from './asOf';
+import AsOfPopover from './AsOfPopover';
+import DataCheckPage, { groupByKind } from './DataCheckPage';
 import { todayOnThisComputer } from './dates';
+import { count, lineRanges, plural } from './format';
+import Header from './Header';
+import ManagerPage from './ManagerPage';
+import RulesPage from './RulesPage';
+import Sidebar, { type ManagerEntry } from './Sidebar';
+import StartScreen, { type FileProblem } from './StartScreen';
 import { JOB_MANAGER_OVERRIDES_KEY, MANAGER_EMAILS_KEY, normalizeKey, useStoredRecord } from './storage';
+import UnassignedPage from './UnassignedPage';
+import type { View } from './view';
 
 interface Props {
   profile?: CustomerProfile;
@@ -17,9 +30,8 @@ interface Props {
 }
 
 type Loaded = { fileName: string; parsed: ParseResult };
-type FileProblem = { message: string; action?: string };
 
-const FILE_LEVEL_KINDS = new Set(['empty-file', 'missing-required-column']);
+const SAMPLE_FILE_NAME = 'sample_export.csv';
 
 function wrongTypeProblem(file: File): FileProblem | null {
   const name = file.name.toLowerCase();
@@ -28,20 +40,56 @@ function wrongTypeProblem(file: File): FileProblem | null {
   const excel = ext === '.xlsx' || ext === '.xls';
   return {
     message: excel
-      ? `"${file.name}" is an Excel file. This page needs the CSV version of the export.`
-      : `"${file.name}" isn't a CSV file. This page only reads the CSV export from Discovered.`,
+      ? `"${file.name}" is an Excel file. This page needs the CSV version of the Export.`
+      : `"${file.name}" isn't a CSV file. This page only reads the CSV Export from Discovered.`,
     action: excel
-      ? 'In Excel, use File › Save As › CSV, or download the export from Discovered as CSV, then drop that file here.'
-      : 'Download the export from Discovered as a CSV file (it ends in .csv) and drop that file here.',
+      ? 'In Excel, use File › Save As › CSV, or download the Export from Discovered as CSV, then drop that file here.'
+      : 'Download the Export from Discovered as a CSV file (it ends in .csv) and drop that file here.',
   };
+}
+
+/** The file can't be used at all: it's empty or misses a required column. Null when it has Applications. */
+function fileLevelProblem(parsed: ParseResult): FileProblem | null {
+  if (parsed.applications.length > 0) return null;
+  const entry = parsed.dataCheck.find((e) => e.kind === 'empty-file' || e.kind === 'missing-required-column');
+  if (!entry) return null;
+  const lines =
+    entry.kind === 'missing-required-column' && entry.rows.length > 0
+      ? `All ${plural(entry.rows.length, 'line')} skipped (${lineRanges(entry.rows)}).`
+      : undefined;
+  return { message: entry.message, action: entry.action, lines };
+}
+
+/** The page to show first: the first Hiring Manager, else the Unassigned List, else the Data Check. */
+function firstView(report: Report): View {
+  if (report.stuckLists[0]) return { kind: 'manager', key: normalizeKey(report.stuckLists[0].hiringManager) };
+  if (report.unassigned.items.length + report.unassigned.undated.length > 0) return { kind: 'unassigned' };
+  return { kind: 'data-check' };
 }
 
 export default function App({ profile = defaultProfile, today = todayOnThisComputer }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState<FileProblem | null>(null);
   const [choice, setChoice] = useState<AsOfChoice>({ kind: 'newest' });
+  // Read once per file and whenever "Today" is chosen, not on every render.
+  const [todayDate, setTodayDate] = useState<IsoDate>(today);
+  const [view, setView] = useState<View | null>(null);
+  // Managers whose draft was downloaded or copied. In memory only; a new file starts empty.
+  const [drafted, setDrafted] = useState<ReadonlySet<string>>(new Set());
   const [overrides, updateOverrides] = useStoredRecord(JOB_MANAGER_OVERRIDES_KEY);
   const [emails, updateEmails] = useStoredRecord(MANAGER_EMAILS_KEY);
+
+  const load = (fileName: string, text: string) => {
+    // Parsed once per file; changing the As-of Date or assigning a job only re-runs evaluate.
+    const parsed = parseExport(text, profile);
+    const fileProblem = fileLevelProblem(parsed);
+    setProblem(fileProblem);
+    setLoaded(fileProblem ? null : { fileName, parsed });
+    setChoice({ kind: 'newest' });
+    setTodayDate(today());
+    setView(null);
+    setDrafted(new Set());
+  };
 
   const onFile = async (file: File) => {
     const wrongType = wrongTypeProblem(file);
@@ -58,21 +106,20 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
       setProblem({ message: `We couldn't open "${file.name}".`, action: 'Try saving the file again and dropping it in.' });
       return;
     }
-    // Parsed once per file; changing the As-of Date or assigning a job only re-runs evaluate.
-    const parsed = parseExport(text, profile);
-    const fileLevel = parsed.applications.length === 0 ? parsed.dataCheck.find((e) => FILE_LEVEL_KINDS.has(e.kind)) : undefined;
-    setProblem(fileLevel ? { message: fileLevel.message, action: fileLevel.action } : null);
-    setLoaded(fileLevel ? null : { fileName: file.name, parsed });
-    setChoice({ kind: 'newest' });
+    load(file.name, text);
+  };
+
+  const onChooseAsOf = (next: AsOfChoice) => {
+    if (next.kind === 'today') setTodayDate(today());
+    setChoice(next);
   };
 
   const parsed = loaded?.parsed ?? null;
-  const asOfDate: IsoDate =
-    choice.kind === 'picked' ? choice.date : choice.kind === 'newest' && parsed?.newestStatusDate ? parsed.newestStatusDate : today();
+  const asOf = resolveAsOf(choice, parsed?.newestStatusDate ?? null, todayDate);
 
   const report = useMemo(
-    () => (parsed ? evaluate(parsed, profile, { asOfDate, jobManagerOverrides: overrides }) : null),
-    [parsed, profile, asOfDate, overrides],
+    () => (parsed ? evaluate(parsed, profile, { asOfDate: asOf.date, jobManagerOverrides: overrides }) : null),
+    [parsed, profile, asOf.date, overrides],
   );
 
   const knownManagers = useMemo(() => {
@@ -84,6 +131,10 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
     return [...names.values()].sort((a, b) => a.localeCompare(b));
   }, [parsed, overrides]);
 
+  if (!loaded || !report) {
+    return <StartScreen problem={problem} onFile={onFile} onSample={() => load(SAMPLE_FILE_NAME, sampleExport)} />;
+  }
+
   const assign = (jobTitle: string, manager: string) =>
     updateOverrides((current) => {
       const next = Object.fromEntries(Object.entries(current).filter(([job]) => normalizeKey(job) !== normalizeKey(jobTitle)));
@@ -92,55 +143,93 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
   const unassign = (jobTitle: string) =>
     updateOverrides((current) => Object.fromEntries(Object.entries(current).filter(([job]) => job !== jobTitle)));
 
-  const stale = report?.dataCheck.find((e) => e.kind === 'stale-export');
-  const hasUnassigned = report && (report.unassigned.items.length > 0 || report.unassigned.undated.length > 0);
+  const managers: ManagerEntry[] = report.stuckLists.map((list) => {
+    const key = normalizeKey(list.hiringManager);
+    return {
+      key,
+      name: list.hiringManager,
+      applications: list.items.length + list.undated.length,
+      hasEmail: (emails[key] ?? '').trim() !== '',
+      drafted: drafted.has(key),
+    };
+  });
+  // A chosen manager can drop off the list (e.g. a new As-of Date); then show the first page again.
+  const current: View =
+    view && (view.kind !== 'manager' || managers.some((m) => m.key === view.key)) ? view : firstView(report);
+  const list = current.kind === 'manager' ? report.stuckLists.find((l) => normalizeKey(l.hiringManager) === current.key) : undefined;
+
+  const waiting = managers.reduce((n, m) => n + m.applications, 0);
+  const unassigned = report.unassigned.items.length + report.unassigned.undated.length;
+  const applications = Object.values(report.outcomes).reduce((a, b) => a + b, 0);
+  const outOfDate = report.dataCheck.find((e) => e.kind === 'stale-export');
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 font-sans md:px-8">
-        <header>
-          <h1 className="text-3xl font-bold text-slate-900">Stuck Candidates</h1>
-          <p className="mt-1 text-lg text-slate-700">
-            Drop in this week's Discovered export to get one email draft per Hiring Manager listing the candidates who
-            are waiting too long.
-          </p>
-          <p className="mt-1 font-medium text-emerald-800">Your file never leaves this computer.</p>
-        </header>
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      <Header
+        fileName={loaded.fileName}
+        onChangeFile={() => {
+          setLoaded(null);
+          setProblem(null);
+        }}
+        asOf={
+          <AsOfPopover
+            asOf={asOf}
+            choice={choice}
+            newestStatusDate={loaded.parsed.newestStatusDate}
+            today={todayDate}
+            onChange={onChooseAsOf}
+          />
+        }
+        banner={outOfDate ? outOfDate.message : null}
+      />
 
-        <DropZone fileName={loaded?.fileName ?? null} problem={problem} onFile={onFile} />
+      <div className="md:flex">
+        <Sidebar
+          managers={managers}
+          unassigned={unassigned}
+          dataCheckKinds={groupByKind(report.dataCheck).length}
+          view={current}
+          onSelect={setView}
+        />
 
-        {report && parsed && (
-          <>
-            <AsOfBar
-              asOfDate={asOfDate}
-              choice={choice}
-              newestStatusDate={parsed.newestStatusDate}
-              staleMessage={stale ? stale.message : null}
-              onChange={setChoice}
-            />
-            <SummaryBar report={report} />
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-6 md:py-8 lg:px-8">
+          <div className="mx-auto max-w-6xl space-y-8">
+            <div>
+              <p className="text-xl font-semibold tracking-tight text-slate-900 md:text-2xl">
+                {waiting === 0
+                  ? 'No Applications are waiting on a Hiring Manager.'
+                  : `${plural(waiting, 'Application')} ${waiting === 1 ? 'is' : 'are'} waiting on ${plural(managers.length, 'Hiring Manager')}.`}
+                {unassigned > 0 && ` ${count(unassigned)} more ${unassigned === 1 ? 'has' : 'have'} no Hiring Manager.`}
+              </p>
+              <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+                {(
+                  [
+                    ['lines read', report.dataRowCount],
+                    ['Applications', applications],
+                    ['Stuck', report.outcomes.stuck],
+                    ['no date recorded', report.outcomes.undated],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="flex flex-row-reverse gap-1">
+                    <dt>{label}</dt>
+                    <dd className="font-semibold tabular-nums text-slate-900">{count(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
 
-            <section aria-label="Stuck Lists" className="space-y-4">
-              <h2 className="text-2xl font-semibold text-slate-900">Stuck Lists</h2>
-              {report.stuckLists.length === 0 ? (
-                <p className="text-slate-700">No Hiring Manager has anyone stuck as of this date.</p>
-              ) : (
-                report.stuckLists.map((list) => (
-                  <ManagerCard
-                    key={normalizeKey(list.hiringManager)}
-                    list={list}
-                    asOfDate={asOfDate}
-                    email={emails[normalizeKey(list.hiringManager)] ?? ''}
-                    onEmailChange={(email) =>
-                      updateEmails((current) => ({ ...current, [normalizeKey(list.hiringManager)]: email }))
-                    }
-                  />
-                ))
-              )}
-            </section>
-
-            {(hasUnassigned || Object.keys(overrides).length > 0) && (
-              <UnassignedCard
+            {list && (
+              <ManagerPage
+                key={current.kind === 'manager' ? current.key : ''}
+                list={list}
+                asOfDate={asOf.date}
+                email={emails[normalizeKey(list.hiringManager)] ?? ''}
+                onEmailChange={(email) => updateEmails((all) => ({ ...all, [normalizeKey(list.hiringManager)]: email }))}
+                onDrafted={() => setDrafted((all) => new Set(all).add(normalizeKey(list.hiringManager)))}
+              />
+            )}
+            {current.kind === 'unassigned' && (
+              <UnassignedPage
                 items={report.unassigned.items}
                 undated={report.unassigned.undated}
                 knownManagers={knownManagers}
@@ -149,13 +238,11 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
                 onUnassign={unassign}
               />
             )}
-
-            <DataCheckPanel entries={report.dataCheck} />
-          </>
-        )}
-
-        <RulesInUse profile={profile} />
-      </main>
+            {current.kind === 'data-check' && <DataCheckPage entries={report.dataCheck} />}
+            {current.kind === 'rules' && <RulesPage profile={profile} />}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

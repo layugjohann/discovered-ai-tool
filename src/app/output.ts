@@ -37,8 +37,8 @@ export async function copyText(text: string): Promise<boolean> {
   return ok;
 }
 
-/** A safe file name, e.g. "Stuck candidates - Dana Wu - 2026-11-30.eml". */
+/** A safe file name, e.g. "Stuck Candidates - Dana Wu - 2026-11-30.eml". */
 export function draftFileName(hiringManager: string, asOfDate: string): string {
   const name = hiringManager.replace(/[\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Hiring Manager';
-  return `Stuck candidates - ${name} - ${asOfDate}.eml`;
+  return `Stuck Candidates - ${name} - ${asOfDate}.eml`;
 }

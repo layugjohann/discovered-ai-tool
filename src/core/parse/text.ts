@@ -34,6 +34,12 @@ export function lineList(lines: number[], max = 20): string {
   return `${lines.length === 1 ? 'line' : 'lines'} ${joinList(lines.map(String), max)}`;
 }
 
+/** True when two lists name the same line numbers (order and repeats don't matter). */
+export function sameLines(a: number[], b: number[]): boolean {
+  const set = new Set(b);
+  return new Set(a).size === set.size && a.every((n) => set.has(n));
+}
+
 export function quoted(value: string): string {
   return `"${value}"`;
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defaultProfile, evaluate, renderEmail } from './index';
 import type { Application, StuckItem, StuckList } from './index';
 import { app, parsed } from '../test/fakeParseResult';
@@ -47,11 +47,11 @@ describe('renderEmail', () => {
 
   it('subject names the Hiring Manager and the week', () => {
     expect(renderEmail(mikeTorresList(), { asOfDate: AS_OF, to: null }).subject).toBe(
-      'Stuck candidates for Mike Torres — week of Mon 30 Nov 2026',
+      'Stuck Candidates for Mike Torres — week of Mon 30 Nov 2026',
     );
     // A mid-week As-of Date still names the Monday of that week.
     expect(renderEmail(mikeTorresList(), { asOfDate: '2026-12-03', to: null }).subject).toBe(
-      'Stuck candidates for Mike Torres — week of Mon 30 Nov 2026',
+      'Stuck Candidates for Mike Torres — week of Mon 30 Nov 2026',
     );
     expect(renderEmail(mikeTorresList(), { asOfDate: '2026-12-06', to: null }).subject).toContain('Mon 30 Nov 2026');
   });
@@ -85,12 +85,21 @@ describe('renderEmail', () => {
     expect(text).not.toMatch(/\b(null|undefined|threshold|status date)\b/i);
   });
 
-  it('says "this candidate" when one Candidate is stuck on several jobs', () => {
+  it('says "This Candidate" when one Candidate is stuck on several jobs', () => {
     const list = mikeTorresList();
     const rosa = list.items.filter((i) => i.application.candidateName === 'Rosa Lopez');
     expect(rosa).toHaveLength(2);
     const { text } = renderEmail({ ...list, items: rosa, undated: [] }, { asOfDate: AS_OF, to: null });
-    expect(text).toContain('This candidate has been waiting too long');
+    expect(text).toContain('This Candidate has been waiting too long');
+  });
+
+  it('capitalises Candidate, and never says "overdue"', () => {
+    const list = mikeTorresList();
+    const several = renderEmail(list, { asOfDate: AS_OF, to: null }).text;
+    expect(several).toContain('These Candidates have been waiting too long');
+    const undatedOnly = renderEmail({ ...list, items: [] }, { asOfDate: AS_OF, to: null }).text;
+    expect(undatedOnly).toContain('No Candidates are Stuck this week, but some have no date recorded');
+    expect(several + undatedOnly).not.toMatch(/overdue/i);
   });
 
   it('leaves out the undated section when nothing is undated', () => {
@@ -168,7 +177,7 @@ describe('renderEmail', () => {
         .map((w) => Buffer.from(/^=\?UTF-8\?B\?(.*)\?=$/.exec(w)![1], 'base64'))
         .reduce((a, b) => Buffer.concat([a, b]), Buffer.alloc(0))
         .toString('utf8');
-      expect(decoded).toBe('Stuck candidates for Zoë Ångström-Müller — week of Mon 30 Nov 2026');
+      expect(decoded).toBe('Stuck Candidates for Zoë Ångström-Müller — week of Mon 30 Nov 2026');
       expect(draft.subject).toBe(decoded);
     });
 
@@ -265,5 +274,20 @@ describe('renderEmail: the 50 cap', () => {
     expect(renderEmail(list, { asOfDate: AS_OF, to: null }).text).toContain('…and 2 more Stuck Applications: 2 Offer Sent.');
     expect(list.items).toHaveLength(52);
   });
-});
 
+  it('orders Statuses with equal counts by name, the same way on every machine', () => {
+    // Items 51-54: two Send Assessment, two Assessment Completed.
+    const items = manyItems(54, 'stuck', ['Send Assessment', 'Assessment Completed']);
+    const expected = '…and 4 more Stuck Applications: 2 Assessment Completed, 2 Send Assessment.';
+    expect(capped(items).text).toContain(expected);
+    // A machine whose locale sorted the other way round must not change the draft.
+    const reversed = vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (this: string, other: string) {
+      return this < other ? 1 : this > other ? -1 : 0;
+    });
+    try {
+      expect(capped(items).text).toContain(expected);
+    } finally {
+      reversed.mockRestore();
+    }
+  });
+});

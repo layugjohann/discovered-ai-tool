@@ -1,6 +1,6 @@
 # 09: UI redesign: the workspace layout
 
-Status: ready-for-agent
+Status: awaiting-merge
 Blocked by: 06, 08
 Spec: .scratch/stuck-candidates/spec.md
 Prototype: branch `prototype/ui-variants` (variant A, plus pieces of B and C; run `npm run prototype` on that branch)
@@ -50,3 +50,33 @@ Decided in: the UI grilling session of 2026-12-12 (findings and decisions in `.s
 - [ ] Mark each finding in `ui-refinement-findings.md` as fixed, with this Pull Request's link.
 
 ## Comments
+
+**Implementer note (2026-12-12): screenshots and the visual check still to do**
+
+The screenshot script has been rewritten: every shot is full-page, including `large.png`, and it adds `sample-email-preview.png` and `missing-fields-data-check.png`. But it could not be run in the Implementer's sandbox. Chromium, Firefox and WebKit all fail to launch there (Chromium: `bootstrap_check_in … MachPortRendezvousServer: Permission denied`). So `docs/evidence/*.png` still show the old page, the two new PNGs don't exist yet, and nobody has looked at the layout at 1440, 1280 or 768 px. Before merging, run outside the sandbox:
+
+    npm run build && npm run screenshots
+
+Then commit the PNGs and look them over. Keyboard access is covered by tests in jsdom: arrow keys on the tabs, Escape and focus return on the As-of popover, and the drop zone opening the file chooser. Every other control is a native button, input or select. `docs/evidence/test-output.txt` and `release/stuck-candidates.html` were not regenerated either.
+
+Usage: Implementer 128 input, 75,770 output, 165,035 cache creation, 7,494,734 cache read; Review Session 28 input, 9,812 output, 102,720 cache creation, 1,414,684 cache read.
+
+**Review Session: Critical Findings not fixed**
+
+- The Evidence checklist item is not done: docs/evidence/*.png still show the old page, sample-email-preview.png and missing-fields-data-check.png don't exist (but the README describes them), and test-output.txt and release/stuck-candidates.html were not regenerated. Nobody has checked the layout at 1440, 1280 or 768 px. Browsers can't launch in the sandbox, so run `npm run build && npm run screenshots` outside it before merging.
+
+**Review Session: Non-critical Findings**
+
+- src/app/format.ts `count` duplicates the `count` helper in src/core/email.ts.
+- Tabs renders only the selected panel, so the unselected tab's aria-controls points at an id that isn't in the DOM.
+- viewFromValue silently falls back to the Rules page for an unknown value, where it should never be reached or should fail loudly.
+- ManagerPage sets id `${emailId}-title` on the h2, but nothing references it (dead id).
+- ui-refinement-findings.md links to a GitHub PR search URL rather than the Pull Request's own link. Replace it once the PR exists.
+
+**Fixed outside the sandbox (2026-12-12)**
+
+- 936e142: the Undated sentence read "2 these Applications have"; fixed, with a test.
+- dbbd1f0: `scripts/screenshots.ts` timed out opening Data Check groups (the locator shrinks as groups open) and caught chevrons mid-animation; fixed. Regenerated every screenshot (including the two new ones), `test-output.txt` and `release/stuck-candidates.html`. 236 tests pass. Checked at 1440 and 768 px: no page overflow, no page errors.
+- Still open (non-critical): the Data Check group badge counts entries, not Applications; email addresses wrap mid-word in the table.
+
+Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/8
