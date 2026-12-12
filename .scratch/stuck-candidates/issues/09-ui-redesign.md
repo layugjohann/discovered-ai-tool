@@ -30,6 +30,14 @@ Decided in: the UI grilling session of 2026-12-12 (findings and decisions in `.s
 
 **Code tidy-up (Review Session findings from Issue 05):** move the shared button styles out of `ManagerCard.tsx` into their own module. Replace the nested ternary for `asOfDate` in `App.tsx` with a small helper, and don't call `today()` on every render. Rename `a` in `byCandidate`.
 
+**Tidy-up carried over from Issue 08's Review Session** (these touch `src/core` and the tests, which Issue 08 changed; do them after #7 is merged):
+
+- One set-comparison helper: `sameLines` in `src/core/parse.ts` and `sameSet` in `src/test/dataCheckText.ts` do the same thing, and `nameLines`/`showLines` in columnEntries repeat one idea in two forms. Share them.
+- Make the DataCheckEntry example comments in `src/core/types.ts` match the Spec's Contracts block word for word (the action example and the "UI shows these once" note on `rows`).
+- In the email's "…and N more" line, order Statuses with equal counts with a locale-independent comparison (as `count()` does), so the draft is the same on every machine. Add a test with two tied Statuses.
+- Teach `lineLists` in `src/test/dataCheckText.ts` the truncated form ("lines 2, 3, … and 5 more") so a message that repeats a long line list is caught. Add a test for it.
+- Capitalise Candidate in the email draft ("This Candidate has", "These Candidates have", "No Candidates are overdue" reworded so it doesn't say "overdue", subject "Stuck Candidates for …"). Update the Spec's email example and the tests to match.
+
 **Checklist:**
 
 - [ ] Everything in the layout above.
@@ -38,6 +46,7 @@ Decided in: the UI grilling session of 2026-12-12 (findings and decisions in `.s
 - [ ] Keyboard accessible: sidebar, tabs, popover and Show more are all reachable. Readable at 1440px, 1280px and 768px.
 - [ ] `noNetwork.test.ts` still passes, and the build stays a single file.
 - [ ] **Evidence:** re-run `scripts/screenshots.ts`. `large.csv` now gets a **full-page** screenshot like the rest (remove the viewport-only exception and its comment). Add screenshots of the Email preview tab and the Data Check page for `missing-fields.csv`. Update the README where it describes the page. Also fix two README findings carried over from Issue 06: use "line", not "row", in the Office Manager section, and note that the GitHub Pages link works only once Pages is enabled.
+- [ ] Every item in the Issue 08 tidy-up list above.
 - [ ] Mark each finding in `ui-refinement-findings.md` as fixed, with this Pull Request's link.
 
 ## Comments
