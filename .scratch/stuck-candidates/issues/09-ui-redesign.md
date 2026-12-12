@@ -50,3 +50,11 @@ Decided in: the UI grilling session of 2026-12-12 (findings and decisions in `.s
 - [ ] Mark each finding in `ui-refinement-findings.md` as fixed, with this Pull Request's link.
 
 ## Comments
+
+**Implementer note (2026-12-12): screenshots and the visual check still to do**
+
+The screenshot script has been rewritten: every shot is full-page, including `large.png`, and it adds `sample-email-preview.png` and `missing-fields-data-check.png`. But it could not be run in the Implementer's sandbox. Chromium, Firefox and WebKit all fail to launch there (Chromium: `bootstrap_check_in … MachPortRendezvousServer: Permission denied`). So `docs/evidence/*.png` still show the old page, the two new PNGs don't exist yet, and nobody has looked at the layout at 1440, 1280 or 768 px. Before merging, run outside the sandbox:
+
+    npm run build && npm run screenshots
+
+Then commit the PNGs and look them over. Keyboard access is covered by tests in jsdom: arrow keys on the tabs, Escape and focus return on the As-of popover, and the drop zone opening the file chooser. Every other control is a native button, input or select. `docs/evidence/test-output.txt` and `release/stuck-candidates.html` were not regenerated either.
