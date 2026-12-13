@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { defaultProfile, evaluate, renderEmail } from './index';
-import type { Application, StuckItem, StuckList } from './index';
+import { defaultProfile, evaluate, parseExport, renderEmail } from './index';
+import type { Application, ConflictItem, StuckItem, StuckList } from './index';
 import { app, parsed } from '../test/fakeParseResult';
 
 const AS_OF = '2026-11-30';
@@ -132,6 +132,7 @@ describe('renderEmail', () => {
       hiringManager: '<i>Mike</i> Torres',
       items: [{ application: evil, outcome: 'stuck', reason: 'R <u>', daysStuck: 29, thresholdDays: 7, nextAction: 'N & go' }],
       undated: [],
+      conflicting: [],
     };
     const { html, eml } = renderEmail(list, { asOfDate: AS_OF, to: null, fromName: '<Pat>' });
     expect(html).not.toMatch(/<script|<img|<b>|<i>|<u>|<Pat>/);
@@ -220,7 +221,7 @@ function manyItems(count: number, outcome: 'stuck' | 'undated', statuses: string
 }
 
 const capped = (items: StuckItem[], undated: StuckItem[] = []) =>
-  renderEmail({ hiringManager: 'Mike Torres', items, undated }, { asOfDate: AS_OF, to: null });
+  renderEmail({ hiringManager: 'Mike Torres', items, undated, conflicting: [] }, { asOfDate: AS_OF, to: null });
 
 describe('renderEmail: the 50 cap', () => {
   it('names the 50 longest-waiting Stuck Applications, then counts the rest by Status, largest first', () => {
@@ -270,7 +271,7 @@ describe('renderEmail: the 50 cap', () => {
   it('counts Statuses written in different case as one, and leaves the Stuck List itself alone', () => {
     const items = manyItems(52, 'stuck', ['Offer Sent']);
     items[51].application = { ...items[51].application, status: 'offer sent' };
-    const list: StuckList = { hiringManager: 'Mike Torres', items, undated: [] };
+    const list: StuckList = { hiringManager: 'Mike Torres', items, undated: [], conflicting: [] };
     expect(renderEmail(list, { asOfDate: AS_OF, to: null }).text).toContain('…and 2 more Stuck Applications: 2 Offer Sent.');
     expect(list.items).toHaveLength(52);
   });
@@ -289,5 +290,120 @@ describe('renderEmail: the 50 cap', () => {
     } finally {
       reversed.mockRestore();
     }
+  });
+});
+
+describe('renderEmail: Conflicting Applications first (Issue 10)', () => {
+  const HEADER = 'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score';
+  /** Mike Torres's list from a small Export, through the public API. */
+  const listFrom = (...lines: string[]): StuckList => {
+    const parsedExport = parseExport([HEADER, ...lines].join('\n'), defaultProfile);
+    return evaluate(parsedExport, defaultProfile, { asOfDate: AS_OF }).stuckLists[0];
+  };
+  const TARA = [
+    'Tara Reyes,tara.reyes@example.com,HVAC Technician,Mike Torres,New candidate,30 Nov 2026,85',
+    'Tara Reyes,tara.reyes@example.com,HVAC Technician,Mike Torres,Offer Sent,24 Nov 2026,85',
+  ];
+  const STUCK = 'Kai Brown,kai.brown@example.com,Plumber,Mike Torres,Interview Requested,11/11/2026,';
+  const UNDATED = 'Lena Lee,lena.lee@example.com,HVAC Technician,Mike Torres,Interview Requested,,';
+  const HEADING = 'Check these first: lines disagree in the export';
+  const INTRO = "The export has different Statuses or dates for these. We haven't guessed which is right. Please check them in Discovered.";
+
+  it('opens with the Conflicting Applications, laid out as in the Spec, before the Stuck section', () => {
+    const draft = renderEmail(listFrom(...TARA, STUCK, UNDATED), { asOfDate: AS_OF, to: null });
+    const lines = draft.text.split('\n');
+    expect(lines.slice(0, 11)).toEqual([
+      'Hi Mike,',
+      '',
+      HEADING,
+      INTRO,
+      '',
+      'Tara Reyes (tara.reyes@example.com)',
+      '  - HVAC Technician: the export has different Statuses for this job',
+      '    · Offer Sent, 24 Nov 2026 (line 3)',
+      '    · New candidate, 30 Nov 2026 (line 2)',
+      '    Next: Check the current Status in Discovered. If an offer is out, follow up on it.',
+      '',
+    ]);
+    expect(lines[11]).toBe('This Candidate has been waiting too long for a next step (as of Mon 30 Nov 2026).');
+    expect(lines.indexOf('Kai Brown (kai.brown@example.com)')).toBeGreaterThan(11);
+    expect(lines.indexOf('Check these: no date recorded')).toBeGreaterThan(lines.indexOf('Kai Brown (kai.brown@example.com)'));
+    // No Days Stuck for a Conflicting Application.
+    expect(lines.slice(5, 10).join('\n')).not.toMatch(/\bdays?\b/);
+    expect(draft.text).not.toMatch(/overdue|\brow\b/i);
+  });
+
+  it('says "different dates" when only the Status Date differs, and shows undated and unreadable lines as written', () => {
+    const { text } = renderEmail(
+      listFrom(
+        'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,2026-11-01,',
+        'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,,',
+        'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,soon,',
+        'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,,',
+      ),
+      { asOfDate: AS_OF, to: null },
+    );
+    expect(text).toContain(
+      [
+        'Ann Ng (ann@example.com)',
+        '  - Plumber: the export has different dates for this job',
+        '    · Offer Sent, 1 Nov 2026 (line 2)',
+        '    · Offer Sent, no date recorded (lines 3 and 5)',
+        '    · Offer Sent, soon (line 4)',
+        '    Next: Check the current Status in Discovered. If an offer is out, follow up on it.',
+      ].join('\n'),
+    );
+  });
+
+  it('replaces the Stuck intro when nothing is Stuck', () => {
+    const only = renderEmail(listFrom(...TARA), { asOfDate: AS_OF, to: null }).text;
+    expect(only).toContain('No Candidates are Stuck this week (as of Mon 30 Nov 2026).');
+    expect(only).not.toContain('waiting too long');
+    const withUndated = renderEmail(listFrom(...TARA, UNDATED), { asOfDate: AS_OF, to: null }).text;
+    expect(withUndated).toContain('No Candidates are Stuck this week, but some have no date recorded (as of Mon 30 Nov 2026).');
+    expect(withUndated.indexOf(HEADING)).toBeLessThan(withUndated.indexOf('No Candidates are Stuck'));
+  });
+
+  it('leaves the section out when there is nothing to check', () => {
+    const draft = renderEmail(listFrom(STUCK), { asOfDate: AS_OF, to: null });
+    expect(draft.text).not.toContain(HEADING);
+    expect(draft.html).not.toContain(HEADING);
+  });
+
+  it('HTML and .eml say the same as the text', () => {
+    const draft = renderEmail(listFrom(...TARA, STUCK), { asOfDate: AS_OF, to: null });
+    expect(draft.html).toContain(`<h3>${HEADING}</h3>`);
+    expect(draft.html).toContain('<li>Offer Sent, 24 Nov 2026 (line 3)</li>');
+    expect(draft.html).toContain('HVAC Technician: the export has different Statuses for this job');
+    expect(draft.html).toContain('Next: Check the current Status in Discovered. If an offer is out, follow up on it.');
+    expect(draft.html.indexOf(HEADING)).toBeLessThan(draft.html.indexOf('<strong>Kai Brown</strong>'));
+    const parts = decodeParts(draft.eml);
+    expect(parts[0].body).toBe(draft.text.replace(/\n/g, '\r\n'));
+    expect(parts[1].body).toBe(draft.html.replace(/\n/g, '\r\n'));
+  });
+
+  it('names at most 50, then "…and N more Conflicting Applications to check."', () => {
+    const conflicting: ConflictItem[] = Array.from({ length: 53 }, (_, i) => ({
+      application: app({
+        candidateName: `Person ${String(i + 1).padStart(4, '0')}`,
+        conflictingLines: [
+          { lines: [2 * i + 2], status: 'Offer Sent', statusDate: '2026-11-01', rawDate: '2026-11-01', hiringManager: 'Mike Torres' },
+          { lines: [2 * i + 3], status: 'Rejected', statusDate: '2026-11-02', rawDate: '2026-11-02', hiringManager: 'Mike Torres' },
+        ],
+      }),
+      nextAction: 'Check the current Status in Discovered.',
+    }));
+    const list: StuckList = { hiringManager: 'Mike Torres', items: [], undated: [], conflicting };
+    const draft = renderEmail(list, { asOfDate: AS_OF, to: null });
+    expect(draft.text.match(/^Person /gm)).toHaveLength(50);
+    expect(draft.text).not.toContain('Person 0051');
+    expect(draft.text).toContain('…and 3 more Conflicting Applications to check.');
+    expect(draft.html).toContain('<p>…and 3 more Conflicting Applications to check.</p>');
+    expect(draft.html.match(/<strong>Person /g)).toHaveLength(50);
+    const one = renderEmail({ ...list, conflicting: conflicting.slice(0, 51) }, { asOfDate: AS_OF, to: null });
+    expect(one.text).toContain('…and 1 more Conflicting Application to check.');
+    const fifty = renderEmail({ ...list, conflicting: conflicting.slice(0, 50) }, { asOfDate: AS_OF, to: null });
+    expect(fifty.text).not.toMatch(/more Conflicting/);
+    expect(list.conflicting).toHaveLength(53);
   });
 });

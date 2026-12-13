@@ -9,6 +9,8 @@ export interface StatusRule {
   thresholdDays: number | null; // null = Closed Status
   reason: string;               // e.g. "Finished the assessment, nobody has called"
   nextAction: string;           // e.g. "Call the candidate"
+  ifConflicting?: string;       // added by Issue 10: appended to a Conflicting Application's Next Action when
+                                // one of its lines has this Status, e.g. "If an offer is out, follow up on it."
 }
 
 export interface CustomerProfile {
@@ -31,7 +33,21 @@ export interface Application {
   assessmentScore: number | null;
   sourceRows: number[];          // 1-based line numbers in the CSV (header = line 1)
   extra: Record<string, string>; // columns the profile doesn't know
+  conflictingLines: ConflictingLine[] | null; // added by Issue 10. Set when the Application's lines disagree on Status
+                                 // or Status Date (a Conflicting Application); null otherwise. When set, status,
+                                 // statusDate and hiringManager above are the newest line's, for display only:
+                                 // evaluate never judges a Conflicting Application by them.
 }
+
+/** What one or more identical lines of a Conflicting Application say. Added by Issue 10. */
+export interface ConflictingLine {
+  lines: number[];               // the line numbers that say this (exact copies share one entry)
+  status: string;                // as written in the Export (trimmed)
+  statusDate: IsoDate | null;    // null when blank or unreadable
+  rawDate: string;               // as written, for showing an unreadable date
+  hiringManager: string | null;
+}
+// Application.conflictingLines is sorted oldest Status Date first, undated last, ties by first line number.
 
 export type DataCheckKind =
   | 'empty-file' | 'missing-required-column' | 'unknown-column'
@@ -56,7 +72,7 @@ export interface ParseResult {
   newestStatusDate: IsoDate | null;
 }
 
-export type Outcome = 'stuck' | 'undated' | 'on-track' | 'closed' | 'unknown-status';
+export type Outcome = 'stuck' | 'undated' | 'on-track' | 'closed' | 'unknown-status' | 'conflicting'; // 'conflicting' added by Issue 10
 
 export interface StuckItem {
   application: Application;
@@ -67,16 +83,24 @@ export interface StuckItem {
   nextAction: string;
 }
 
+/** A Conflicting Application on a list. Added by Issue 10. */
+export interface ConflictItem {
+  application: Application;       // application.conflictingLines is never null here
+  nextAction: string;             // "Check the current Status in Discovered." + the lines' ifConflicting sentences
+}
+
 export interface StuckList {
   hiringManager: string;          // display name from the Export
   items: StuckItem[];             // stuck, sorted daysStuck desc, then candidateName
   undated: StuckItem[];           // sorted by candidateName
+  conflicting: ConflictItem[];    // added by Issue 10; sorted by candidateName, then jobTitle
 }
 
 export interface Report {
   asOfDate: IsoDate;
-  stuckLists: StuckList[];        // sorted by hiringManager; managers with nothing stuck are omitted
-  unassigned: { items: StuckItem[]; undated: StuckItem[] };
+  stuckLists: StuckList[];        // sorted by hiringManager; managers with no Stuck, Undated or Conflicting
+                                  // Application are omitted
+  unassigned: { items: StuckItem[]; undated: StuckItem[]; conflicting: ConflictItem[] };
   outcomes: Record<Outcome, number>;  // counts of Applications
   dataCheck: DataCheckEntry[];    // parse entries + evaluation entries
   dataRowCount: number;

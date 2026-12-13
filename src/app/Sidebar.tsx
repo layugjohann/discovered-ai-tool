@@ -6,7 +6,7 @@ import { sameView, viewFromValue, viewValue, type View } from './view';
 export interface ManagerEntry {
   key: string;
   name: string;
-  /** Stuck + Undated Applications. */
+  /** Stuck, Undated and Conflicting Applications. */
   applications: number;
   hasEmail: boolean;
   drafted: boolean;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { defaultProfile, evaluate } from './index';
+import { defaultProfile, evaluate, parseExport } from './index';
 import type { DataCheckEntry, Report } from './index';
 import { app, parsed, sumOutcomes } from '../test/fakeParseResult';
 import { expectLineWording } from '../test/dataCheckText';
@@ -87,7 +87,7 @@ describe('evaluate: Thresholds', () => {
     ]);
     expect(report.outcomes['unknown-status']).toBe(3);
     expect(report.stuckLists).toEqual([]);
-    expect(report.unassigned).toEqual({ items: [], undated: [] });
+    expect(report.unassigned).toEqual({ items: [], undated: [], conflicting: [] });
     const unknown = report.dataCheck.filter((e) => e.kind === 'unknown-status');
     expect(unknown).toHaveLength(2);
     expect(unknown[0].rows).toEqual([3, 5]);
@@ -105,7 +105,7 @@ describe('evaluate: missing Status', () => {
     ]);
     expect(report.outcomes['unknown-status']).toBe(3);
     expect(report.stuckLists).toEqual([]);
-    expect(report.unassigned).toEqual({ items: [], undated: [] });
+    expect(report.unassigned).toEqual({ items: [], undated: [], conflicting: [] });
     const missing = report.dataCheck.filter((e) => e.kind === 'missing-status');
     expect(missing).toEqual([
       { kind: 'missing-status', message: '2 Applications have no Status.', action: expect.stringContaining('Stuck List'), rows: [3, 6] },
@@ -237,8 +237,8 @@ describe('evaluate: Report', () => {
   it('an empty ParseResult gives an empty Report', () => {
     const report = run([]);
     expect(report.stuckLists).toEqual([]);
-    expect(report.unassigned).toEqual({ items: [], undated: [] });
-    expect(report.outcomes).toEqual({ stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0 });
+    expect(report.unassigned).toEqual({ items: [], undated: [], conflicting: [] });
+    expect(report.outcomes).toEqual({ stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0, conflicting: 0 });
     expect(report.dataCheck).toEqual([]);
   });
 
@@ -270,5 +270,147 @@ describe('evaluate: Report', () => {
       expect(`${e.message} ${e.action}`).not.toMatch(/\b(null|undefined|parse|row index|invalid)\b/i);
     }
     expectLineWording(report.dataCheck);
+  });
+});
+
+describe('evaluate: Conflicting Applications (Issue 10)', () => {
+  const HEADER = 'Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score';
+  const fromCsv = (lines: string[], opts: Partial<Parameters<typeof evaluate>[2]> = {}) => {
+    const p = parseExport([HEADER, ...lines].join('\n'), defaultProfile);
+    lastReport = evaluate(p, defaultProfile, { asOfDate: AS_OF, ...opts });
+    lastCount = p.applications.length;
+    return lastReport;
+  };
+  const conflictAction = (report: Report) => report.dataCheck.find((e) => e.kind === 'conflicting-rows')!.action;
+  const names = (items: { application: { candidateName: string } }[]) => items.map((i) => i.application.candidateName);
+
+  it('puts an Application whose lines name Mike Torres and Dana Wu on both lists, and the action names both', () => {
+    const report = fromCsv([
+      'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Plumber,dana  wu,Interview Scheduled,2026-11-20,',
+    ]);
+    expect(report.outcomes).toEqual({ stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0, conflicting: 1 });
+    expect(report.stuckLists.map((l) => [l.hiringManager, names(l.conflicting), l.items, l.undated])).toEqual([
+      ['dana wu', ['Ann Ng'], [], []],
+      ['Mike Torres', ['Ann Ng'], [], []],
+    ]);
+    // Each manager sees all its lines.
+    expect(report.stuckLists[0].conflicting[0].application.conflictingLines!.map((l) => l.lines)).toEqual([[2], [3]]);
+    expect(report.stuckLists[0].conflicting[0].nextAction).toBe(
+      'Check the current Status in Discovered. If an offer is out, follow up on it.',
+    );
+    expect(conflictAction(report)).toBe("We didn't choose between them. It's on Mike Torres's and dana wu's lists to check.");
+    expect(report.unassigned.conflicting).toEqual([]);
+  });
+
+  it("names the manager in the action as their Stuck List does", () => {
+    const report = fromCsv([
+      'Bo Li,bo@example.com,Roofer,MIKE TORRES,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Plumber,Mike Torres,Interview Scheduled,2026-11-20,',
+    ]);
+    expect(report.stuckLists.map((l) => l.hiringManager)).toEqual(['MIKE TORRES']);
+    expect(conflictAction(report)).toBe("We didn't choose between them. It's on MIKE TORRES's list to check.");
+  });
+
+  it('puts it on the Unassigned List when no line names a Hiring Manager', () => {
+    const report = fromCsv([
+      'Ann Ng,ann@example.com,Plumber,,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Plumber,,New candidate,2026-11-20,',
+    ]);
+    expect(report.stuckLists).toEqual([]);
+    expect(names(report.unassigned.conflicting)).toEqual(['Ann Ng']);
+    expect(report.unassigned.items).toEqual([]);
+    expect(conflictAction(report)).toBe("We didn't choose between them. It's on the Unassigned List to check.");
+    expect(report.dataCheck.find((e) => e.kind === 'missing-hiring-manager')!.rows).toEqual([2, 3]);
+  });
+
+  it('uses jobManagerOverrides when no line names a Hiring Manager, and the action says so', () => {
+    const report = fromCsv(
+      ['Ann Ng,ann@example.com,Plumber,,Offer Sent,2026-11-01,', 'Ann Ng,ann@example.com,Plumber,,New candidate,2026-11-20,'],
+      { jobManagerOverrides: { plumber: 'Sam Example' } },
+    );
+    expect(report.stuckLists.map((l) => [l.hiringManager, names(l.conflicting)])).toEqual([['Sam Example', ['Ann Ng']]]);
+    expect(report.unassigned.conflicting).toEqual([]);
+    expect(conflictAction(report)).toBe("We didn't choose between them. It's on Sam Example's list to check.");
+    expect(report.dataCheck.some((e) => e.kind === 'missing-hiring-manager')).toBe(false);
+  });
+
+  it('ignores overrides when a line names a Hiring Manager', () => {
+    const report = fromCsv(
+      ['Ann Ng,ann@example.com,Plumber,,Offer Sent,2026-11-01,', 'Ann Ng,ann@example.com,Plumber,Dana Wu,New candidate,2026-11-20,'],
+      { jobManagerOverrides: { plumber: 'Sam Example' } },
+    );
+    expect(report.stuckLists.map((l) => l.hiringManager)).toEqual(['Dana Wu']);
+    expect(conflictAction(report)).toBe("We didn't choose between them. It's on Dana Wu's list to check.");
+  });
+
+  it('a Closed Status line next to an open one is conflicting, not closed or Stuck', () => {
+    const report = fromCsv([
+      'Ann Ng,ann@example.com,Plumber,Dana Wu,Rejected,2026-11-25,',
+      'Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,',
+    ]);
+    expect(report.outcomes).toMatchObject({ conflicting: 1, closed: 0, stuck: 0 });
+    expect(report.stuckLists[0].conflicting[0].application.conflictingLines!.map((l) => l.status)).toEqual(['Offer Sent', 'Rejected']);
+  });
+
+  it('an undated line next to a dated one is conflicting, not Undated', () => {
+    const report = fromCsv(['Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,,', 'Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,']);
+    expect(report.outcomes).toMatchObject({ conflicting: 1, undated: 0, stuck: 0 });
+    expect(report.stuckLists[0].undated).toEqual([]);
+  });
+
+  it('the same day in different formats is not a conflict', () => {
+    const report = fromCsv(['Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,24 Nov 2026,', 'Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,11/24/2026,']);
+    expect(report.outcomes).toMatchObject({ conflicting: 0, 'on-track': 1 });
+  });
+
+  it('an unknown Status on a line does not stop it being conflicting, and adds no unknown-status entry', () => {
+    const report = fromCsv(['Ann Ng,ann@example.com,Plumber,Dana Wu,Hired,2026-11-25,', 'Ann Ng,ann@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,']);
+    expect(report.outcomes).toMatchObject({ conflicting: 1, 'unknown-status': 0 });
+    expect(kinds(report.dataCheck)).toEqual(['conflicting-rows']);
+  });
+
+  it('adds each distinct ifConflicting sentence once, in line order, and never names a Status in code', () => {
+    const profile = {
+      ...defaultProfile,
+      statuses: {
+        Alpha: { thresholdDays: 3, reason: 'r', nextAction: 'n', ifConflicting: 'Alpha sentence.' },
+        Beta: { thresholdDays: 3, reason: 'r', nextAction: 'n', ifConflicting: 'Beta sentence.' },
+        Gamma: { thresholdDays: null, reason: 'r', nextAction: 'n' },
+      },
+    };
+    const p = parseExport(
+      [
+        HEADER,
+        'Ann Ng,ann@example.com,Plumber,Dana Wu,Beta,2026-11-20,',
+        'Ann Ng,ann@example.com,Plumber,Dana Wu,Alpha,2026-11-01,',
+        'Ann Ng,ann@example.com,Plumber,Dana Wu,beta,2026-11-02,',
+        'Ann Ng,ann@example.com,Plumber,Dana Wu,Gamma,2026-11-03,',
+      ].join('\n'),
+      profile,
+    );
+    const report = evaluate(p, profile, { asOfDate: AS_OF });
+    expect(report.stuckLists[0].conflicting[0].nextAction).toBe('Check the current Status in Discovered. Beta sentence. Alpha sentence.');
+    expect(sumOutcomes(report)).toBe(1);
+  });
+
+  it('sorts the conflicting list by Candidate name, then job; a manager with only Conflicting Applications gets a list', () => {
+    const report = fromCsv([
+      'Zed Ox,zed@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01,',
+      'Zed Ox,zed@example.com,Plumber,Dana Wu,Rejected,2026-11-02,',
+      'Ann Ng,ann@example.com,Roofer,Dana Wu,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Roofer,Dana Wu,Rejected,2026-11-02,',
+      'Ann Ng,ann@example.com,Electrician,Dana Wu,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Electrician,Dana Wu,Rejected,2026-11-02,',
+      'Quiet One,quiet@example.com,Plumber,Mike Torres,Rejected,2026-11-02,',
+    ]);
+    expect(report.stuckLists.map((l) => l.hiringManager)).toEqual(['Dana Wu']);
+    expect(report.stuckLists[0].conflicting.map((i) => [i.application.candidateName, i.application.jobTitle])).toEqual([
+      ['Ann Ng', 'Electrician'],
+      ['Ann Ng', 'Roofer'],
+      ['Zed Ox', 'Plumber'],
+    ]);
+    expect(report.outcomes).toMatchObject({ conflicting: 3, closed: 1 });
   });
 });

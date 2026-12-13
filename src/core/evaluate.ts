@@ -1,7 +1,9 @@
+import { CHECK_IN_DISCOVERED, DID_NOT_CHOOSE, managersOnLines, whereItIs } from './conflicts';
 import { daysBetween } from './isoDate';
 import { displayDate } from './parse/dates';
 import type {
   Application,
+  ConflictItem,
   CustomerProfile,
   DataCheckEntry,
   EvaluateOptions,
@@ -23,7 +25,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 const linesOf = (apps: Application[]) => [...new Set(apps.flatMap((a) => a.sourceRows))].sort((a, b) => a - b);
 
-const byName = (a: StuckItem, b: StuckItem) =>
+const byName = (a: { application: Application }, b: { application: Application }) =>
   a.application.candidateName.localeCompare(b.application.candidateName) ||
   a.application.jobTitle.localeCompare(b.application.jobTitle);
 
@@ -33,6 +35,7 @@ interface Bucket {
   displayName: string;
   items: StuckItem[];
   undated: StuckItem[];
+  conflicting: ConflictItem[];
 }
 
 /** Applications grouped by a normalized key, remembering the first-seen spelling. */
@@ -78,12 +81,34 @@ function hiringManagerOf(app: Application, overrides: Map<string, string>): stri
   return app.hiringManager?.trim() || overrides.get(normalize(app.jobTitle)) || null;
 }
 
+/**
+ * Who sees a Conflicting Application: every distinct Hiring Manager on its lines, else the override
+ * for the job; [] means the Unassigned List.
+ */
+function conflictManagersOf(app: Application, overrides: Map<string, string>): string[] {
+  const named = managersOnLines(app.conflictingLines ?? []);
+  if (named.length > 0) return named;
+  const override = overrides.get(normalize(app.jobTitle));
+  return override ? [override] : [];
+}
+
+/** "Check the current Status in Discovered." plus the ifConflicting sentence of each distinct Status, in line order. */
+function conflictNextAction(app: Application, rules: Map<string, StatusRule>): string {
+  const byLine = [...(app.conflictingLines ?? [])].sort((a, b) => Math.min(...a.lines) - Math.min(...b.lines));
+  const sentences: string[] = [];
+  for (const line of byLine) {
+    const sentence = rules.get(normalize(line.status))?.ifConflicting?.trim();
+    if (sentence && !sentences.includes(sentence)) sentences.push(sentence);
+  }
+  return [CHECK_IN_DISCOVERED, ...sentences].join(' ');
+}
+
 function bucketFor(buckets: Map<string, Bucket>, unassigned: Bucket, hiringManager: string | null): Bucket {
   if (hiringManager === null) return unassigned;
   const key = normalize(hiringManager);
   let bucket = buckets.get(key);
   if (!bucket) {
-    bucket = { displayName: hiringManager, items: [], undated: [] };
+    bucket = { displayName: hiringManager, items: [], undated: [], conflicting: [] };
     buckets.set(key, bucket);
   }
   return bucket;
@@ -104,14 +129,29 @@ export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: Ev
   for (const [status, rule] of Object.entries(profile.statuses)) rules.set(normalize(status), rule);
   const overrides = normalizedMap(opts.jobManagerOverrides);
 
-  const outcomes: Record<Outcome, number> = { stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0 };
+  const outcomes: Record<Outcome, number> = { stuck: 0, undated: 0, 'on-track': 0, closed: 0, 'unknown-status': 0, conflicting: 0 };
   const buckets = new Map<string, Bucket>();
-  const unassigned: Bucket = { displayName: '', items: [], undated: [] };
+  const unassigned: Bucket = { displayName: '', items: [], undated: [], conflicting: [] };
+  /** Where each Conflicting Application went, keyed by its lines, to say so in its conflicting-rows entry. */
+  const conflictBuckets = new Map<string, Bucket[]>();
   const unknownStatuses: Groups = new Map();
   const noManagerByJob: Groups = new Map();
   const futureDated: Application[] = [];
 
   for (const app of parsed.applications) {
+    if (app.conflictingLines !== null) {
+      // Judged before any rule: never Stuck, Undated, on track or Closed.
+      outcomes.conflicting++;
+      const managers = conflictManagersOf(app, overrides);
+      if (managers.length === 0) addToGroup(noManagerByJob, app.jobTitle, app);
+      if (app.statusDate !== null && daysBetween(app.statusDate, asOfDate) < 0) futureDated.push(app);
+      const item: ConflictItem = { application: app, nextAction: conflictNextAction(app, rules) };
+      const targets = managers.length ? managers.map((m) => bucketFor(buckets, unassigned, m)) : [unassigned];
+      const places = [...new Set(targets)];
+      for (const bucket of places) bucket.conflicting.push(item);
+      conflictBuckets.set(linesKey(app.sourceRows), places.filter((b) => b !== unassigned));
+      continue;
+    }
     const hiringManager = hiringManagerOf(app, overrides);
     if (hiringManager === null) addToGroup(noManagerByJob, app.jobTitle, app);
     if (app.statusDate !== null && daysBetween(app.statusDate, asOfDate) < 0) futureDated.push(app);
@@ -125,25 +165,47 @@ export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: Ev
     }
   }
 
+  // Name each manager as their Stuck List does, so the Data Check and the list agree on the spelling.
+  const conflictPlaces = new Map([...conflictBuckets].map(([key, places]) => [key, places.map((b) => b.displayName)]));
   const stuckLists: StuckList[] = [...buckets.values()]
     .map((b) => ({
       hiringManager: b.displayName,
       items: b.items.sort(byDaysStuckThenName),
       undated: b.undated.sort(byName),
+      conflicting: b.conflicting.sort(byName),
     }))
     .sort((a, b) => a.hiringManager.localeCompare(b.hiringManager, undefined, { sensitivity: 'base' }));
 
   return {
     asOfDate,
     stuckLists,
-    unassigned: { items: unassigned.items.sort(byDaysStuckThenName), undated: unassigned.undated.sort(byName) },
+    unassigned: {
+      items: unassigned.items.sort(byDaysStuckThenName),
+      undated: unassigned.undated.sort(byName),
+      conflicting: unassigned.conflicting.sort(byName),
+    },
     outcomes,
     dataCheck: [
-      ...parsed.dataCheck,
+      ...parsed.dataCheck.map((entry) => withPlace(entry, conflictPlaces)),
       ...evaluationChecks(parsed, asOfDate, unknownStatuses, noManagerByJob, futureDated),
     ],
     dataRowCount: parsed.dataRowCount,
   };
+}
+
+const linesKey = (lines: number[]) => [...lines].sort((a, b) => a - b).join(',');
+
+/**
+ * Parse names the Hiring Managers on a Conflicting Application's lines; only evaluate knows the
+ * jobManagerOverrides, so it rewrites where the Application went.
+ */
+function withPlace(entry: DataCheckEntry, places: Map<string, string[]>): DataCheckEntry {
+  if (entry.kind !== 'conflicting-rows' || !entry.action.startsWith(DID_NOT_CHOOSE)) return entry;
+  const managers = places.get(linesKey(entry.rows));
+  if (!managers) return entry;
+  const rest = entry.action.slice(DID_NOT_CHOOSE.length).replace(/^ It's on .*? to check\./, '');
+  const action = `${DID_NOT_CHOOSE} ${whereItIs(managers)}${rest}`;
+  return action === entry.action ? entry : { ...entry, action };
 }
 
 function evaluationChecks(

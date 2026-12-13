@@ -21,6 +21,7 @@ export function app(over: Partial<Application> & { candidateName?: string } = {}
     assessmentScore: null,
     sourceRows: [nextLine++],
     extra: {},
+    conflictingLines: null,
     ...over,
   };
 }

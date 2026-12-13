@@ -65,31 +65,48 @@ describe('parseExport on the sample Export', () => {
     expect(dup[0].action).toBe('We kept one.');
   });
 
-  it('keeps the newest Status Date for Tara Reyes', () => {
+  it('makes Tara Reyes a Conflicting Application without choosing a line', () => {
     const tara = byName(r, 'Tara Reyes');
     expect(tara).toHaveLength(1);
-    expect(tara[0]).toMatchObject({ status: 'New candidate', statusDate: '2026-11-30', sourceRows: [24, 25] });
+    expect(tara[0].sourceRows).toEqual([24, 25]);
+    expect(tara[0].conflictingLines).toEqual([
+      { lines: [25], status: 'Offer Sent', statusDate: '2026-11-24', rawDate: '24 Nov 2026', hiringManager: 'Mike Torres' },
+      { lines: [24], status: 'New candidate', statusDate: '2026-11-30', rawDate: '30 Nov 2026', hiringManager: 'Mike Torres' },
+    ]);
+    // The newest line's values, for display only.
+    expect(tara[0]).toMatchObject({ status: 'New candidate', statusDate: '2026-11-30', hiringManager: 'Mike Torres' });
     const entry = entries(r, 'conflicting-rows').find((e) => e.message.includes('Tara Reyes'))!;
     expect(entry.rows).toEqual([24, 25]);
-    expect(entry.message).toContain('HVAC Technician');
-    expect(entry.message).toContain('"New candidate"');
-    expect(entry.message).toContain('"Offer Sent"');
-    expect(entry.action).toContain('"New candidate"');
-    expect(entry.action).toContain('line 24');
+    expect(entry.message).toBe(
+      'Tara Reyes (HVAC Technician) appears on 2 lines with different details: line 24 says "New candidate" on 30 Nov 2026 and line 25 says "Offer Sent" on 24 Nov 2026.',
+    );
+    expect(entry.action).toBe("We didn't choose between them. It's on Mike Torres's list to check.");
   });
 
-  it('keeps the newest Status Date for Rosa Lopez (Plumber) and leaves her HVAC Application alone', () => {
+  it('makes Rosa Lopez (Plumber) a Conflicting Application and leaves her HVAC Application alone', () => {
     const plumber = byName(r, 'Rosa Lopez', 'Plumber');
     expect(plumber).toHaveLength(1);
-    expect(plumber[0]).toMatchObject({ status: 'New candidate', statusDate: '2026-11-28', sourceRows: [6, 48] });
-    expect(byName(r, 'Rosa Lopez', 'HVAC Technician')[0].sourceRows).toEqual([7]);
+    expect(plumber[0].sourceRows).toEqual([6, 48]);
+    expect(plumber[0].conflictingLines!.map((l) => [l.status, l.statusDate, l.lines])).toEqual([
+      ['Interview Scheduled', '2026-11-17', [6]],
+      ['New candidate', '2026-11-28', [48]],
+    ]);
+    const hvac = byName(r, 'Rosa Lopez', 'HVAC Technician')[0];
+    expect(hvac.sourceRows).toEqual([7]);
+    expect(hvac.conflictingLines).toBeNull();
     const entry = entries(r, 'conflicting-rows').find((e) => e.message.includes('Rosa Lopez'))!;
     expect(entry.rows).toEqual([6, 48]);
     expect(entry.message).toContain('Plumber');
     expect(entry.message).toContain('"Interview Scheduled"');
     expect(entry.message).toContain('"New candidate"');
-    expect(entry.action).toContain('line 48');
+    // Line 6 has an Assessment Score and line 48 doesn't, but that is not an extra column.
+    expect(entry.action).toBe("We didn't choose between them. It's on Mike Torres's list to check.");
     expect(entries(r, 'conflicting-rows')).toHaveLength(2);
+  });
+
+  it("does not make Hana Lee's exact copies a Conflicting Application", () => {
+    expect(byName(r, 'Hana Lee')[0].conflictingLines).toBeNull();
+    expect(r.applications.filter((a) => a.conflictingLines !== null).map((a) => a.candidateName)).toEqual(['Rosa Lopez', 'Tara Reyes']);
   });
 
   it('reads slash dates month first because 11/30/2026 proves it', () => {
@@ -132,6 +149,7 @@ describe('parseExport on the sample Export', () => {
       assessmentScore: 91,
       sourceRows: [8],
       extra: {},
+      conflictingLines: null,
     });
     expect(byName(r, 'Kai Lopez')[0].assessmentScore).toBeNull();
   });
@@ -409,34 +427,77 @@ describe('duplicates and conflicts', () => {
     expect(dup.action).toBe('We kept one.');
   });
 
-  it('lets a dated row beat an undated one even when the undated row comes later', () => {
-    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,', 'Ann Ng,a@x.com,Plumber,Dana,Rejected,,'));
+  it('makes a Closed Status line next to an open one a Conflicting Application', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,', 'Ann Ng,a@x.com,Plumber,Dana,Rejected,2026-11-03,'));
+    expect(r.applications).toHaveLength(1);
+    expect(r.applications[0].conflictingLines!.map((l) => l.status)).toEqual(['Offer Sent', 'Rejected']);
+    expect(entries(r, 'conflicting-rows')[0].action).toBe("We didn't choose between them. It's on Dana's list to check.");
+  });
+
+  it('makes an undated line next to a dated one a Conflicting Application, undated last', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,,', 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,'));
     expect(r.applications).toHaveLength(1);
     expect(r.applications[0]).toMatchObject({ status: 'Offer Sent', statusDate: '2026-11-01', sourceRows: [2, 3] });
-    expect(kinds(r).has('missing-status-date')).toBe(false);
+    expect(r.applications[0].conflictingLines).toEqual([
+      { lines: [3], status: 'Offer Sent', statusDate: '2026-11-01', rawDate: '2026-11-01', hiringManager: 'Dana' },
+      { lines: [2], status: 'Offer Sent', statusDate: null, rawDate: '', hiringManager: 'Dana' },
+    ]);
+    // The conflicting-rows entry already says which line has no date.
+    expect(kinds(r)).toEqual(new Set(['conflicting-rows']));
+    expect(entries(r, 'conflicting-rows')[0].message).toContain('line 2 says "Offer Sent" with no Status Date');
+  });
+
+  it('keeps an unreadable date as written, and sorts it with the undated lines by line number', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Rejected,soon,', 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,,', 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-05,'));
+    expect(r.applications[0].conflictingLines!.map((l) => [l.lines, l.statusDate, l.rawDate])).toEqual([
+      [[4], '2026-11-05', '2026-11-05'],
+      [[2], null, 'soon'],
+      [[3], null, ''],
+    ]);
+    expect(kinds(r)).toEqual(new Set(['conflicting-rows']));
+  });
+
+  it('does not treat the same day written in different formats as a conflict', () => {
+    const r = parse(
+      csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,24 Nov 2026,', 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-24,', 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,11/24/2026,'),
+    );
+    expect(r.applications).toHaveLength(1);
+    expect(r.applications[0].conflictingLines).toBeNull();
+    expect([...kinds(r)]).toEqual(['duplicate-row']);
+  });
+
+  it('keeps the later line when lines differ only in other columns (not a Conflicting Application)', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana Wu,Offer Sent,2026-11-01,70', 'Ann Ng,a@x.com,Plumber,Mike Torres,offer sent,1 Nov 2026,80'));
+    expect(r.applications).toHaveLength(1);
+    expect(r.applications[0]).toMatchObject({ hiringManager: 'Mike Torres', assessmentScore: 80, conflictingLines: null });
     const [entry] = entries(r, 'conflicting-rows');
     expect(entry.rows).toEqual([2, 3]);
-    expect(entry.action).toContain('line 2');
+    expect(entry.action).toContain('We kept "offer sent" from line 3');
   });
 
-  it('lets the later line win a tie', () => {
-    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,', 'Ann Ng,a@x.com,Plumber,Dana,Rejected,11/1/2026,'));
-    expect(r.applications[0]).toMatchObject({ status: 'Rejected', sourceRows: [2, 3] });
-  });
-
-  it('lets the later line win between two undated rows', () => {
-    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,,', 'Ann Ng,a@x.com,Plumber,Dana,Rejected,soon,'));
-    expect(r.applications[0]).toMatchObject({ status: 'Rejected', statusDate: null });
-    expect(kinds(r).has('unreadable-date')).toBe(true);
-  });
-
-  it('reports copies inside a conflict as well as the conflict', () => {
+  it('gives exact copies inside a Conflicting Application one entry', () => {
     const a = 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,';
     const r = parse(csv(HEADER, a, 'Ann Ng,a@x.com,Plumber,Dana,Rejected,2026-11-03,', a));
-    expect(r.applications[0]).toMatchObject({ status: 'Rejected', sourceRows: [2, 3, 4] });
+    expect(r.applications[0].sourceRows).toEqual([2, 3, 4]);
+    expect(r.applications[0].conflictingLines!.map((l) => [l.status, l.lines])).toEqual([
+      ['Offer Sent', [2, 4]],
+      ['Rejected', [3]],
+    ]);
     expect(entries(r, 'duplicate-row')[0].rows).toEqual([2, 4]);
     expect(entries(r, 'conflicting-rows')[0].rows).toEqual([2, 3, 4]);
     expectAccounting(r, [2, 3, 4]);
+  });
+
+  it('breaks a tie on Status Date by the first line number', () => {
+    const r = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Dana,Rejected,2026-11-01,', 'Ann Ng,a@x.com,Plumber,Dana,Offer Sent,2026-11-01,'));
+    expect(r.applications[0].conflictingLines!.map((l) => l.lines[0])).toEqual([2, 3]);
+  });
+
+  it('names every Hiring Manager on the lines, in line order, and the Unassigned List when there is none', () => {
+    const two = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,Mike Torres,Offer Sent,2026-11-01,', 'Ann Ng,a@x.com,Plumber,Dana Wu,Rejected,2026-11-03,', 'Ann Ng,a@x.com,Plumber,,Rejected,2026-11-04,'));
+    expect(entries(two, 'conflicting-rows')[0].action).toBe("We didn't choose between them. It's on Mike Torres's and Dana Wu's lists to check.");
+    const none = parse(csv(HEADER, 'Ann Ng,a@x.com,Plumber,,Offer Sent,2026-11-01,', 'Ann Ng,a@x.com,Plumber,,Rejected,2026-11-03,'));
+    expect(entries(none, 'conflicting-rows')[0].action).toBe("We didn't choose between them. It's on the Unassigned List to check.");
   });
 
   it('matches the same job title regardless of case and spacing', () => {
@@ -508,7 +569,7 @@ describe('fixes from the review of PRs #2 and #3', () => {
     expect(r.applications).toHaveLength(1);
     expect(r.applications[0].extra).toEqual({ Source: 'Referral' });
     const [conflict] = entries(r, 'conflicting-rows');
-    expect(conflict.action).toMatch(/not kept/);
+    expect(conflict.action).toBe(`We didn't choose between them. It's on the Unassigned List to check. The values in "Source" and "Column 7" on line 2 were not kept.`);
     expect(conflict.action).toContain('"Source"');
     expect(conflict.action).toContain('line 2');
     const [unknown] = entries(r, 'unknown-column');
@@ -574,7 +635,7 @@ describe('Data Check wording (Issue 08)', () => {
     expect(entries(r, 'missing-status-date')[0].message).toBe('1 Application has no Status Date: Bo Li (Plumber).');
     expect(entries(r, 'unreadable-date')[0].message).toBe('We couldn\'t read the Status Date "next week" for Cy Do (Plumber).');
     // Line numbers that say which line is which stay.
-    expect(entries(r, 'conflicting-rows')[0].action).toContain('We kept "Offer Sent" from line 10');
+    expect(entries(r, 'conflicting-rows')[0].message).toContain('line 9 says "New candidate" on 1 Nov 2026');
   });
 
   it('names the line of each value when one entry covers several kinds of line', () => {

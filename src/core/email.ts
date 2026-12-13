@@ -1,21 +1,22 @@
 import { formatLongDate, mondayOf } from './isoDate';
-import type { EmailDraft, IsoDate, StuckItem, StuckList } from './types';
+import { displayDate } from './parse/dates';
+import type { Application, ConflictingLine, EmailDraft, IsoDate, StuckItem, StuckList } from './types';
 
 const CRLF = '\r\n';
 
-/** The draft names at most this many Stuck Applications, and separately this many Undated ones. */
+/** The draft names at most this many Conflicting, this many Stuck and this many Undated Applications. */
 const EMAIL_CAP = 50;
 const BOUNDARY = '=_stuck-candidates_alt';
 
-interface CandidateGroup {
+interface CandidateGroup<T = StuckItem> {
   name: string;
   email: string | null;
-  items: StuckItem[];
+  items: T[];
 }
 
 /** Group items by Candidate, keeping the order of each Candidate's first item. */
-function byCandidate(items: StuckItem[]): CandidateGroup[] {
-  const groups = new Map<string, CandidateGroup>();
+function byCandidate<T extends { application: Application }>(items: T[]): CandidateGroup<T>[] {
+  const groups = new Map<string, CandidateGroup<T>>();
   for (const item of items) {
     const { candidateKey, candidateName, email } = item.application;
     let group = groups.get(candidateKey);
@@ -58,6 +59,20 @@ const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ')
 
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
+/** "the export has different Statuses for this job", or "…different dates…" when only the Status Date differs. */
+function whatDisagrees(app: Application): string {
+  const statuses = new Set((app.conflictingLines ?? []).map((l) => oneLine(l.status).toLowerCase()));
+  return `the export has different ${statuses.size > 1 ? 'Statuses' : 'dates'} for this job`;
+}
+
+/** "Offer Sent, 24 Nov 2026 (line 25)"; "…, no date recorded (line 9)"; an unreadable date as written. */
+function describeLine(line: ConflictingLine): string {
+  const status = oneLine(line.status) || 'no Status';
+  const when = line.statusDate ? displayDate(line.statusDate) : oneLine(line.rawDate) || 'no date recorded';
+  const which = line.lines.length === 1 ? `line ${line.lines[0]}` : `lines ${line.lines.slice(0, -1).join(', ')} and ${line.lines.at(-1)}`;
+  return `${status}, ${when} (${which})`;
+}
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -79,20 +94,41 @@ export function renderEmail(
   const fromName = opts.fromName ? oneLine(opts.fromName) : '';
 
   // The draft is capped; the page shows every Application. StuckList.items is already longest-waiting first.
+  const conflicting = byCandidate(list.conflicting.slice(0, EMAIL_CAP));
+  const moreConflicting = list.conflicting.length > EMAIL_CAP ? moreConflictingLine(list.conflicting.length - EMAIL_CAP) : null;
   const stuck = byCandidate(list.items.slice(0, EMAIL_CAP));
   const undated = byCandidate(list.undated.slice(0, EMAIL_CAP));
   const moreStuck = moreLine(list.items.slice(EMAIL_CAP), 'Stuck Application');
   const moreUndated = moreLine(list.undated.slice(EMAIL_CAP), 'Undated Application');
+  const asOf = formatLongDate(opts.asOfDate);
   const intro =
     stuck.length > 0
-      ? `${stuck.length === 1 ? 'This Candidate has' : 'These Candidates have'} been waiting too long for a next step (as of ${formatLongDate(opts.asOfDate)}).`
-      : `No Candidates are Stuck this week, but some have no date recorded (as of ${formatLongDate(opts.asOfDate)}).`;
+      ? `${stuck.length === 1 ? 'This Candidate has' : 'These Candidates have'} been waiting too long for a next step (as of ${asOf}).`
+      : undated.length > 0
+        ? `No Candidates are Stuck this week, but some have no date recorded (as of ${asOf}).`
+        : `No Candidates are Stuck this week (as of ${asOf}).`;
+  const conflictHeading = 'Check these first: lines disagree in the export';
+  const conflictIntro =
+    "The export has different Statuses or dates for these. We haven't guessed which is right. Please check them in Discovered.";
   const undatedHeading = 'Check these: no date recorded';
   const undatedIntro = "We can't tell how long these have been waiting. Please check whether they need action.";
   const signOff = 'Thanks';
 
   // Plain text
-  const text: string[] = [`Hi ${firstName},`, '', intro];
+  const text: string[] = [`Hi ${firstName},`];
+  if (conflicting.length > 0) {
+    text.push('', conflictHeading, conflictIntro);
+    for (const c of conflicting) {
+      text.push('', candidateLine(c));
+      for (const item of c.items) {
+        text.push(`  - ${oneLine(item.application.jobTitle)}: ${whatDisagrees(item.application)}`);
+        for (const line of item.application.conflictingLines ?? []) text.push(`    · ${describeLine(line)}`);
+        text.push(`    Next: ${item.nextAction}`);
+      }
+    }
+    if (moreConflicting) text.push('', moreConflicting);
+  }
+  text.push('', intro);
   for (const c of stuck) {
     text.push('', candidateLine(c));
     for (const item of c.items) {
@@ -123,8 +159,22 @@ export function renderEmail(
     '<html><head><meta charset="utf-8"></head>',
     '<body style="font-family: Arial, sans-serif; font-size: 14px; color: #222;">',
     `<p>Hi ${h(firstName)},</p>`,
-    `<p>${h(intro)}</p>`,
   ];
+  if (conflicting.length > 0) {
+    html.push(`<h3>${h(conflictHeading)}</h3>`, `<p>${h(conflictIntro)}</p>`, '<ul>');
+    for (const c of conflicting) {
+      html.push(`<li><strong>${h(oneLine(c.name))}</strong>${c.email ? ` (${h(oneLine(c.email))})` : ''}<ul>`);
+      for (const item of c.items) {
+        html.push(`<li>${h(oneLine(item.application.jobTitle))}: ${h(whatDisagrees(item.application))}<ul>`);
+        for (const line of item.application.conflictingLines ?? []) html.push(`<li>${h(describeLine(line))}</li>`);
+        html.push(`</ul>Next: ${h(item.nextAction)}</li>`);
+      }
+      html.push('</ul></li>');
+    }
+    html.push('</ul>');
+    if (moreConflicting) html.push(`<p>${h(moreConflicting)}</p>`);
+  }
+  html.push(`<p>${h(intro)}</p>`);
   const htmlCandidates = (groups: CandidateGroup[], dated: boolean) => {
     html.push('<ul>');
     for (const c of groups) {
@@ -152,7 +202,11 @@ export function renderEmail(
   return { to, subject, text: textBody, html: htmlBody, eml: buildEml(to, subject, textBody, htmlBody) };
 }
 
-function candidateLine(c: CandidateGroup): string {
+function moreConflictingLine(n: number): string {
+  return `…and ${count(n)} more Conflicting Application${n === 1 ? '' : 's'} to check.`;
+}
+
+function candidateLine(c: CandidateGroup<unknown>): string {
   return c.email ? `${oneLine(c.name)} (${oneLine(c.email)})` : oneLine(c.name);
 }
 

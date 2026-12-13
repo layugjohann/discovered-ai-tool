@@ -36,7 +36,8 @@ export const kindsOf = (report: Report): DataCheckKind[] => [...new Set(report.d
 export const counts = (report: Report) => ({
   stuck: report.outcomes.stuck,
   undated: report.outcomes.undated,
-  unassigned: report.unassigned.items.length + report.unassigned.undated.length,
+  conflicting: report.outcomes.conflicting,
+  unassigned: report.unassigned.items.length + report.unassigned.undated.length + report.unassigned.conflicting.length,
 });
 
 /** Data Check text the Office Manager can read: no jargon, no empty quotes, dates written as "30 Nov 2026". */
