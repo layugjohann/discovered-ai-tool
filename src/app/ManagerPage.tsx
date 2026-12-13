@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { renderEmail, type IsoDate, type StuckList } from '../core';
 import { primaryButton, secondaryButton, textInput } from './buttons';
 import CandidatesTable, { PAGE_SIZE } from './CandidatesTable';
+import ConflictsTable from './ConflictsTable';
 import { count } from './format';
 import { copyText, downloadFile, draftFileName } from './output';
 import Tabs from './Tabs';
@@ -47,6 +48,7 @@ export default function ManagerPage({ list, asOfDate, email, onEmailChange, onDr
   const copyResult = copied && copied.text === draft.text ? copied.ok : null;
 
   const counts = [
+    list.conflicting.length > 0 && `${count(list.conflicting.length)} to check: lines disagree`,
     `${count(list.items.length)} Stuck`,
     list.undated.length > 0 && `${count(list.undated.length)} with no date recorded`,
   ].filter(Boolean);
@@ -104,9 +106,19 @@ export default function ManagerPage({ list, asOfDate, email, onEmailChange, onDr
         tabs={[
           {
             key: 'candidates',
-            label: `Candidates (${count(new Set([...list.items, ...list.undated].map((i) => i.application.candidateKey)).size)})`,
+            label: `Candidates (${count(
+              new Set([...list.conflicting, ...list.items, ...list.undated].map((i) => i.application.candidateKey)).size,
+            )})`,
             panel: () => (
               <div className="space-y-8">
+                {list.conflicting.length > 0 && (
+                  <ConflictsTable
+                    key={`conflicting-${list.hiringManager}`}
+                    label={`Conflicting Applications for ${list.hiringManager}`}
+                    items={list.conflicting}
+                    footerNote={emailNote(list.conflicting.length)}
+                  />
+                )}
                 {list.items.length > 0 && (
                   <CandidatesTable
                     key={`stuck-${list.hiringManager}`}

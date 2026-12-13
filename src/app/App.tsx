@@ -63,7 +63,8 @@ function fileLevelProblem(parsed: ParseResult): FileProblem | null {
 /** The page to show first: the first Hiring Manager, else the Unassigned List, else the Data Check. */
 function firstView(report: Report): View {
   if (report.stuckLists[0]) return { kind: 'manager', key: normalizeKey(report.stuckLists[0].hiringManager) };
-  if (report.unassigned.items.length + report.unassigned.undated.length > 0) return { kind: 'unassigned' };
+  const { items, undated, conflicting } = report.unassigned;
+  if (items.length + undated.length + conflicting.length > 0) return { kind: 'unassigned' };
   return { kind: 'data-check' };
 }
 
@@ -148,7 +149,7 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
     return {
       key,
       name: list.hiringManager,
-      applications: list.items.length + list.undated.length,
+      applications: list.items.length + list.undated.length + list.conflicting.length,
       hasEmail: (emails[key] ?? '').trim() !== '',
       drafted: drafted.has(key),
     };
@@ -158,8 +159,11 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
     view && (view.kind !== 'manager' || managers.some((m) => m.key === view.key)) ? view : firstView(report);
   const list = current.kind === 'manager' ? report.stuckLists.find((l) => normalizeKey(l.hiringManager) === current.key) : undefined;
 
-  const waiting = managers.reduce((n, m) => n + m.applications, 0);
-  const unassigned = report.unassigned.items.length + report.unassigned.undated.length;
+  // A Conflicting Application whose lines name two Hiring Managers is on both lists: count it once.
+  const waiting = new Set(
+    report.stuckLists.flatMap((l) => [...l.items, ...l.undated, ...l.conflicting].map((i) => i.application.id)),
+  ).size;
+  const unassigned = report.unassigned.items.length + report.unassigned.undated.length + report.unassigned.conflicting.length;
   const applications = Object.values(report.outcomes).reduce((a, b) => a + b, 0);
   const outOfDate = report.dataCheck.find((e) => e.kind === 'stale-export');
 
@@ -208,6 +212,7 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
                     ['Applications', applications],
                     ['Stuck', report.outcomes.stuck],
                     ['no date recorded', report.outcomes.undated],
+                    ...(report.outcomes.conflicting > 0 ? [['to check: lines disagree', report.outcomes.conflicting] as const] : []),
                   ] as const
                 ).map(([label, value]) => (
                   <div key={label} className="flex flex-row-reverse gap-1">
@@ -232,6 +237,7 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
               <UnassignedPage
                 items={report.unassigned.items}
                 undated={report.unassigned.undated}
+                conflicting={report.unassigned.conflicting}
                 knownManagers={knownManagers}
                 overrides={overrides}
                 onAssign={assign}

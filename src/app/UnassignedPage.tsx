@@ -1,13 +1,15 @@
 import { useId, useState, type FormEvent } from 'react';
-import type { StuckItem } from '../core';
+import type { ConflictItem, StuckItem } from '../core';
 import { linkButton, secondaryButton, textInput } from './buttons';
 import CandidatesTable from './CandidatesTable';
+import ConflictsTable from './ConflictsTable';
 import { plural } from './format';
 import { normalizeKey } from './storage';
 
 interface Props {
   items: StuckItem[];
   undated: StuckItem[];
+  conflicting: ConflictItem[];
   knownManagers: string[];
   overrides: Record<string, string>;
   onAssign: (jobTitle: string, hiringManager: string) => void;
@@ -18,30 +20,32 @@ interface JobGroup {
   jobTitle: string;
   items: StuckItem[];
   undated: StuckItem[];
+  conflicting: ConflictItem[];
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
-function byJob(items: StuckItem[], undated: StuckItem[]): JobGroup[] {
+function byJob(items: StuckItem[], undated: StuckItem[], conflicting: ConflictItem[]): JobGroup[] {
   const groups = new Map<string, JobGroup>();
-  const add = (item: StuckItem, list: 'items' | 'undated') => {
-    const key = normalizeKey(item.application.jobTitle);
+  const groupFor = (jobTitle: string) => {
+    const key = normalizeKey(jobTitle);
     let group = groups.get(key);
     if (!group) {
-      group = { jobTitle: item.application.jobTitle, items: [], undated: [] };
+      group = { jobTitle, items: [], undated: [], conflicting: [] };
       groups.set(key, group);
     }
-    group[list].push(item);
+    return group;
   };
-  items.forEach((i) => add(i, 'items'));
-  undated.forEach((i) => add(i, 'undated'));
+  conflicting.forEach((i) => groupFor(i.application.jobTitle).conflicting.push(i));
+  items.forEach((i) => groupFor(i.application.jobTitle).items.push(i));
+  undated.forEach((i) => groupFor(i.application.jobTitle).undated.push(i));
   return [...groups.values()].sort((a, b) => byName(a.jobTitle, b.jobTitle));
 }
 
-/** Stuck and Undated Applications with no Hiring Manager, grouped by job, each job with its own assign form. */
-export default function UnassignedPage({ items, undated, knownManagers, overrides, onAssign, onUnassign }: Props) {
+/** Stuck, Undated and Conflicting Applications with no Hiring Manager, grouped by job, each job with its own assign form. */
+export default function UnassignedPage({ items, undated, conflicting, knownManagers, overrides, onAssign, onUnassign }: Props) {
   const managersId = useId();
-  const jobs = byJob(items, undated);
+  const jobs = byJob(items, undated, conflicting);
   const assigned = Object.entries(overrides).sort(([a], [b]) => byName(a, b));
 
   return (
@@ -49,7 +53,7 @@ export default function UnassignedPage({ items, undated, knownManagers, override
       <div>
         <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Unassigned List</h2>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          These Applications need action but have no Hiring Manager in your file. Choose a Hiring Manager for each job
+          These Applications need action, or a check because their lines disagree, but have no Hiring Manager in your file. Choose a Hiring Manager for each job
           and its Applications move onto that person's Stuck List. This browser remembers your choice for next week.
         </p>
       </div>
@@ -71,10 +75,19 @@ export default function UnassignedPage({ items, undated, knownManagers, override
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h3 className="text-lg font-semibold text-slate-900">{job.jobTitle || 'No job title'}</h3>
-                <p className="text-sm text-slate-600">{plural(job.items.length + job.undated.length, 'Application')}</p>
+                <p className="text-sm text-slate-600">
+                  {plural(job.conflicting.length + job.items.length + job.undated.length, 'Application')}
+                </p>
               </div>
               <AssignForm jobTitle={job.jobTitle} managersId={managersId} onAssign={onAssign} />
             </div>
+            {job.conflicting.length > 0 && (
+              <ConflictsTable
+                label={`Conflicting Applications for ${job.jobTitle || 'No job title'}`}
+                items={job.conflicting}
+                level={4}
+              />
+            )}
             {job.items.length > 0 && (
               <CandidatesTable label={`Stuck Applications for ${job.jobTitle || 'No job title'}`} items={job.items} />
             )}

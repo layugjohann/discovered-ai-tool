@@ -43,3 +43,11 @@ export function lineRanges(lines: number[], maxRuns?: number): string {
   const shown = maxRuns !== undefined && runs.length > maxRuns ? [...runs.slice(0, maxRuns), '…'] : runs;
   return `${label} ${shown.join(', ')}`;
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-11-24" → "24 Nov 2026", as the email writes a Status Date. */
+export function shortDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}

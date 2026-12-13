@@ -314,6 +314,80 @@ describe('workspace', () => {
   });
 });
 
+describe('Conflicting Applications (Issue 10)', () => {
+  const HEADING = 'Check these first: lines disagree in the export';
+
+  it("Mike Torres's Candidates tab lists them first, with what each line says and the Next Action", async () => {
+    const user = userEvent.setup();
+    await dropSample();
+    await user.click(sidebarItem('Mike Torres'));
+    const mike = managerPage('Mike Torres');
+    const heading = within(mike).getByRole('heading', { name: HEADING });
+    const stuckTable = within(mike).getByRole('table', { name: 'Stuck Applications for Mike Torres' });
+    // The section comes before the Stuck table.
+    expect(heading.compareDocumentPosition(stuckTable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const table = within(mike).getByRole('table', { name: 'Conflicting Applications for Mike Torres' });
+    const tara = within(table).getByRole('row', { name: /Tara Reyes/ });
+    expect(tara.textContent).toContain('HVAC Technician');
+    expect(tara.textContent).toContain('Offer Sent');
+    expect(tara.textContent).toContain('24 Nov 2026');
+    expect(tara.textContent).toContain('Line 25');
+    expect(tara.textContent).toContain('New candidate');
+    expect(tara.textContent).toContain('Line 24');
+    expect(tara.textContent).toContain('Check the current Status in Discovered. If an offer is out, follow up on it.');
+    expect(within(table).getByRole('row', { name: /Rosa Lopez/ }).textContent).toContain('Line 48');
+    expect(mike.textContent).toContain('2 to check: lines disagree');
+    expect(mike.textContent).not.toMatch(/\brows?\b|overdue|stale|\blimit/i);
+  });
+
+  it('the sidebar counts and the one-line summary include them', async () => {
+    await dropSample();
+    // Mike Torres: 4 Stuck, 2 Undated, 2 Conflicting.
+    expect(sidebarItem('Mike Torres').textContent).toMatch(/8$/);
+    expect(screen.getByText('to check: lines disagree').nextSibling?.textContent).toBe('2');
+  });
+
+  it('the Unassigned List shows a Conflicting Application with no Hiring Manager, with each line', async () => {
+    const user = userEvent.setup();
+    await load(
+      [
+        HEADER,
+        'Ann Ng,ann@example.com,Roofer,,Offer Sent,2026-11-01',
+        'Ann Ng,ann@example.com,Roofer,,Rejected,',
+        'Bo Li,bo@example.com,Plumber,Dana Wu,Offer Sent,2026-11-01',
+      ].join('\n'),
+      'conflict.csv',
+    );
+    expect(sidebarItem('Unassigned List').textContent).toMatch(/1$/);
+    await user.click(sidebarItem('Unassigned List'));
+    const roofer = within(unassignedPage()).getByRole('region', { name: 'Roofer' });
+    expect(within(roofer).getByRole('heading', { name: HEADING })).toBeTruthy();
+    const row = within(roofer).getByRole('row', { name: /Ann Ng/ });
+    expect(row.textContent).toContain('Offer Sent');
+    expect(row.textContent).toContain('1 Nov 2026');
+    expect(row.textContent).toContain('no date recorded');
+    expect(row.textContent).toContain('Line 3');
+
+    // Assigning the job moves it onto that manager's list, first.
+    await user.type(within(roofer).getByLabelText(/Choose a Hiring Manager/), 'Dana Wu');
+    await user.click(within(roofer).getByRole('button', { name: 'Assign' }));
+    expect(sidebarItem('Unassigned List').textContent).toMatch(/0$/);
+    await user.click(sidebarItem('Dana Wu'));
+    expect(within(managerPage('Dana Wu')).getByRole('heading', { name: HEADING })).toBeTruthy();
+  });
+
+  it('a manager whose only Application is conflicting still gets a page and an email', async () => {
+    const user = userEvent.setup();
+    await load([HEADER, 'Ann Ng,ann@example.com,Roofer,Sam Example,Offer Sent,2026-11-01', 'Ann Ng,ann@example.com,Roofer,Sam Example,Rejected,2026-11-03'].join('\n'), 'one.csv');
+    expect(screen.getByText(/1 Application is waiting on 1 Hiring Manager\./)).toBeTruthy();
+    const page = managerPage('Sam Example');
+    expect(within(page).getByRole('heading', { name: HEADING })).toBeTruthy();
+    await user.click(within(page).getByRole('tab', { name: 'Email preview' }));
+    const frame = within(page).getByTitle('Email draft for Sam Example') as HTMLIFrameElement;
+    expect(frame.getAttribute('srcdoc')).toContain(HEADING);
+  });
+});
+
 describe('As-of Date', () => {
   it('the popover offers newest Status Date, today and a picked date; evaluate re-runs without reading the file again', async () => {
     const user = userEvent.setup();
