@@ -9,7 +9,7 @@ Raw, unedited Claude Code transcripts (JSON Lines, one event per line), copied b
 | Started (UTC) | File | What it is | KB |
 |---|---|---|---|
 | 2026-12-11 09:03 | `sessions/84fb8336-5357-4cd0-ad97-14b4ba56ae3a.jsonl` | Interactive: repo setup (skills, issue tracker, labels) | 527 |
-| 2026-12-11 09:08 | `sessions/0a68e5c6-110d-46ac-a0e1-f8566e0e4c7a.jsonl` | Interactive: grilling the brief, Spec and Issues, then reviewing every Run, PR and the UI (+ subagents) | 13,013 |
+| 2026-12-11 09:08 | `sessions/0a68e5c6-110d-46ac-a0e1-f8566e0e4c7a.jsonl` | Interactive: grilling the brief, Spec and Issues, then reviewing every Run, PR and the UI (+ subagents) | 13,162 |
 | 2026-12-11 10:40 | `sessions/6cadf721-e72e-4942-8cb1-4edcd10291b6.jsonl` | sandcastle-pro Implementer, Issue 01: Scaffold and contracts | 380 |
 | 2026-12-11 10:41 | `sessions/e7e6990d-53e2-41e4-9dc3-693435138b19.jsonl` | sandcastle-pro Review Session, Issue 01: Scaffold and contracts | 532 |
 | 2026-12-11 10:42 | `sessions/e2bcaf24-506a-43a2-bbcd-bbf459e0c698.jsonl` | sandcastle-pro Pull Request body writer, Issue 01: Scaffold and contracts | 473 |
@@ -40,3 +40,7 @@ Raw, unedited Claude Code transcripts (JSON Lines, one event per line), copied b
 | 2026-12-12 14:21 | `sessions/097c0382-5058-43c9-b95d-1a6156c2ccea.jsonl` | sandcastle-pro Implementer, Issue 09: UI redesign: the workspace layout | 1,857 |
 | 2026-12-12 14:34 | `sessions/21ec4d3d-6e64-498c-b8a4-48943630d2e1.jsonl` | sandcastle-pro Review Session, Issue 09: UI redesign: the workspace layout | 957 |
 | 2026-12-12 15:34 | `sessions/d01cbc3a-7f86-4af2-9321-ee030de04ec1.jsonl` | Interactive: retro of Issues 01–09 and their agent sessions (retro-findings.md) | 699 |
+| 2026-12-13 12:49 | `sessions/fdfca396-5da0-45e6-979b-3e738fb49739.jsonl` | Interactive: revision after the Discovered Reviewer's feedback: grilling, Spec, Issues 10 and 11, Issue 11 checks and fixes (+ subagents) | 6,603 |
+| 2026-12-13 13:29 | `sessions/3bff974c-0992-4fd6-b940-b597f7cc6b15.jsonl` | sandcastle-pro Implementer, Issue 10: Conflicting Applications: flag lines that disagree instead of choosing one | 1,419 |
+| 2026-12-13 13:36 | `sessions/3783ff5c-ba01-4c64-bac3-09b165ded62c.jsonl` | sandcastle-pro Review Session, Issue 10: Conflicting Applications: flag lines that disagree instead of choosing one | 709 |
+| 2026-12-13 13:37 | `sessions/0c77bd38-c808-434a-9ded-bf91b8344df2.jsonl` | sandcastle-pro Pull Request body writer, Issue 10: Conflicting Applications: flag lines that disagree instead of choosing one | 554 |
