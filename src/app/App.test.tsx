@@ -340,6 +340,19 @@ describe('Conflicting Applications (Issue 10)', () => {
     expect(mike.textContent).not.toMatch(/\brows?\b|overdue|stale|\blimit/i);
   });
 
+  it("words the intro as the email does, and keeps each line's label on one line (Issue 11)", async () => {
+    const user = userEvent.setup();
+    await dropSample();
+    await user.click(sidebarItem('Mike Torres'));
+    const mike = managerPage('Mike Torres');
+    expect(mike.textContent).toContain(
+      "The export has different Statuses or dates for these. We haven't guessed which is right. Please check them in Discovered.",
+    );
+    const table = within(mike).getByRole('table', { name: 'Conflicting Applications for Mike Torres' });
+    const label = within(table).getByText(/Line 6$/);
+    expect(label.className).toContain('whitespace-nowrap');
+  });
+
   it('the sidebar counts and the one-line summary include them', async () => {
     await dropSample();
     // Mike Torres: 4 Stuck, 2 Undated, 2 Conflicting.

@@ -26,7 +26,8 @@ function LineSays({ line }: { line: ConflictingLine }) {
     <li>
       <span className="font-medium text-slate-900">{line.status || 'No Status'}</span>
       <span className="text-slate-700">, {when}</span>
-      <span className="text-xs text-slate-500"> · {lineLabel(line.lines)}</span>
+      <span className="text-xs text-slate-500"> · </span>
+      <span className="whitespace-nowrap text-xs text-slate-500">{lineLabel(line.lines)}</span>
     </li>
   );
 }
@@ -49,8 +50,9 @@ export default function ConflictsTable({ label, items, footerNote, level = 3 }: 
         {CONFLICTS_HEADING}
       </Heading>
       <p className="mb-3 text-sm text-slate-600">
-        The export has different Statuses or dates for {items.length === 1 ? 'this Application' : 'these Applications'}. We
-        haven't guessed which is right: check in Discovered.
+        {/* Worded as the email's intro (src/core/email.ts), so the page and the draft say the same thing. */}
+        The export has different Statuses or dates for these. We haven't guessed which is right. Please check them in
+        Discovered.
       </p>
       <div className="overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
         <div className="overflow-x-auto">

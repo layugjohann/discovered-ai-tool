@@ -18,6 +18,8 @@ Sources: the 9 Issue files and their Run comments, the 6 gate logs in `.sandcast
 - Add `npm run screenshots` to the Gate, if the Gate runs on the host. The gate logs suggest it does; confirm first.
 - Put screenshot and visual-check items in their own `ready-for-human` Issue.
 
+Found later, in Issue 11 (2026-12-13), the first check at 768 px: the Stuck table's Next Action column is cut off at that width (the table overflows its box). This comes from the Issue 09 layout.
+
 Whichever you pick, also add one line to `docs/agents/sandcastle-pro-issues.md`: browsers don't launch in a Run, so screenshot items are left to the human.
 
 ## 2. Stacking on a merged branch let a bad Gate pass (tool config)

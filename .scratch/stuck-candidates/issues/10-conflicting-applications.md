@@ -1,6 +1,6 @@
 # 10: Conflicting Applications: flag lines that disagree instead of choosing one
 
-Status: awaiting-merge
+Status: done
 Pull Request: https://github.com/layugjohann/discovered-ai-tool/pull/9
 Blocked by: none
 Spec: .scratch/stuck-candidates/spec.md
@@ -43,3 +43,5 @@ Usage: Implementer 72 input, 49,915 output, 155,244 cache creation, 3,993,085 ca
 Usage: Body writer 2 input, 1,601 output, 63,903 cache creation, 12,015 cache read.
 
 **Pull Request opened**: https://github.com/layugjohann/discovered-ai-tool/pull/9
+
+**Marked done by hand (2026-12-13):** Pull Request #9 was merged into `main`.

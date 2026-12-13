@@ -1,11 +1,11 @@
 # Evidence: clean install, tests and build
-# Recorded 2026-12-12T15:06:51Z on Darwin arm64, Node v22.23.1, npm 10.9.8
+# Recorded 2026-12-13T13:46:56Z on Darwin arm64, Node v22.23.1, npm 10.9.8
 # Each step is timed with the shell's 'time' (the 'total' figure is wall clock).
 
 $ rm -rf node_modules dist && time npm ci --no-audit --no-fund
 
 added 108 packages in 1s
-npm ci --no-audit --no-fund 2>&1  1.07s user 1.07s system 200% cpu 1.069 total
+npm ci --no-audit --no-fund 2>&1  1.15s user 1.13s system 170% cpu 1.338 total
 
 $ time npm test
 
@@ -16,7 +16,7 @@ $ time npm test
   - `__dirname` (vite.config.ts:21:30). Use `import.meta.dirname` instead
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 
- RUN  v5.1.2 /private/tmp/claude-501/s/713975354952/scratchpad/wt9
+ RUN  v5.1.2 <repo>
 
 
 ----- Subject: Stuck Candidates for Mike Torres — week of Mon 30 Nov 2026
@@ -57,14 +57,14 @@ Thanks,
 Office Manager
 -----
 
-large.csv: 12000 lines parsed and evaluated in 77 ms
+large.csv: 12000 lines parsed and evaluated in 83 ms
 
  Test Files  11 passed (11)
-      Tests  236 passed (236)
-   Start at  23:06:54
-   Duration  1.75s (tests 41%, transform 28%, import 17%, environment 12%, worker 1%)
+      Tests  268 passed (268)
+   Start at  21:47:00
+   Duration  2.01s (tests 43%, transform 26%, import 17%, environment 13%, worker 1%)
 
-npm test 2>&1  5.43s user 0.62s system 167% cpu 3.617 total
+npm test 2>&1  5.86s user 0.70s system 163% cpu 4.021 total
 
 $ time npm run build
 
@@ -76,23 +76,14 @@ $ time npm run build
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 vite v8.4.2 building client environment for production...
 transforming...
-✓ 47 modules transformed.
+✓ 49 modules transformed.
 rendering chunks...
 [plugin vite:singlefile] 
 
-[plugin vite:singlefile] Inlining: index-ulqQ0gs9.js
+[plugin vite:singlefile] Inlining: index-4GJ49gFd.js
 [plugin vite:singlefile] Inlining: style-CTEyaLEe.css
 computing gzip size...
-dist/index.html  326.57 kB │ gzip: 99.55 kB
+dist/index.html  335.16 kB │ gzip: 101.23 kB
 
-✓ built in 133ms
-npm run build 2>&1  1.23s user 0.24s system 100% cpu 1.465 total
-
-$ ls -l dist/   # rename-output plugin renames dist/index.html to dist/stuck-candidates.html
-total 640
--rw-r--r--@ 1 antonlayug  wheel  326578 12 Dec 23:06 stuck-candidates.html
-
-# Totals (wall clock): npm ci 1.069 s + npm test 3.617 s + npm run build 1.465 s, well under 10 minutes.
-# The 10,000-row check: the 12,000-line large.csv parses and evaluates in 77 ms (limit 2 seconds).
-# npm ci ran with npm's download cache already warm. On a machine that has never fetched
-# these packages, expect it to take longer while it downloads them (about 110 packages).
+✓ built in 101ms
+npm run build 2>&1  1.11s user 0.26s system 95% cpu 1.427 total

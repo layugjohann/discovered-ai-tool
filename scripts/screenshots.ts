@@ -18,11 +18,16 @@ interface Shot {
   out: string;
   /** What to open after the file loads; by default the page as it first appears. */
   open?: 'email-preview' | 'data-check';
+  /** The Hiring Manager to open first; by default the first in the sidebar. */
+  manager?: string;
 }
 
 const shots: Shot[] = [
   { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample.png' },
   { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample-email-preview.png', open: 'email-preview' },
+  // Tara Reyes and Rosa Lopez are Conflicting Applications on Mike Torres's list (Issue 10).
+  { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample-conflicting.png', manager: 'Mike Torres' },
+  { csv: resolve(root, 'docs/samples/sample_export.csv'), out: 'sample-conflicting-email.png', manager: 'Mike Torres', open: 'email-preview' },
   { csv: resolve(fixtures, 'missing-fields.csv'), out: 'missing-fields.png' },
   { csv: resolve(fixtures, 'missing-fields.csv'), out: 'missing-fields-data-check.png', open: 'data-check' },
   { csv: resolve(fixtures, 'duplicates.csv'), out: 'duplicates.png' },
@@ -62,6 +67,7 @@ try {
     const alert = tab.getByRole('alert');
     await lists.or(alert).first().waitFor({ timeout: 60_000 });
 
+    if (shot.manager) await lists.getByRole('button', { name: new RegExp(shot.manager) }).click();
     if (shot.open === 'email-preview') {
       await tab.getByRole('tab', { name: 'Email preview' }).click();
       await tab.locator('iframe').waitFor();

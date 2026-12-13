@@ -46,6 +46,7 @@ known = {
     "0a68e5c6": "Interactive: grilling the brief, Spec and Issues, then reviewing every Run, PR and the UI",
     "78e128b6": "Interactive: UI grilling session, three prototype variants, Issues 08 and 09",
     "d01cbc3a": "Interactive: retro of Issues 01–09 and their agent sessions (retro-findings.md)",
+    "fdfca396": "Interactive: revision after the Discovered Reviewer's feedback: grilling, Spec, Issues 10 and 11, Issue 11 checks and fixes",
 }
 rows = []
 for f in sorted(os.listdir(os.path.join(dest, "sessions"))):
