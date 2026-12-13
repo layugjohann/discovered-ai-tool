@@ -1,6 +1,6 @@
 # 10: Conflicting Applications: flag lines that disagree instead of choosing one
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: none
 Spec: .scratch/stuck-candidates/spec.md
 Decided in: the revision grilling session of 2026-12-13, after the Discovered Reviewer's feedback (`.scratch/stuck-candidates/feedback.md`)
@@ -27,3 +27,16 @@ This Issue **changes contracts**: `StatusRule.ifConflicting`, `Application.confl
 - [ ] **Other tests:** a core unit test where the two lines name Mike Torres and Dana Wu, so the Application is on both lists and the action names both managers. A test with no Hiring Manager on any line, so it lands on the Unassigned List. A Closed-vs-open case. An undated-vs-dated case. Dates in different formats that are the same day, which is not a conflict. The cap at 50 in the email.
 - [ ] **Fixtures:** rework `duplicates.csv`'s expectations by hand: Bram Cole (lines 5–6) is now a Conflicting Application on Dana Wu's list. Update `src/core/fixtures/README.md` and every e2e test that changes. The accounting test still passes on every fixture.
 - [ ] Do **not** regenerate `docs/evidence/` screenshots: browsers don't start in the sandbox. Issue 11 does that on the host.
+
+## Comments
+
+Usage: Implementer 72 input, 49,915 output, 155,244 cache creation, 3,993,085 cache read; Review Session 18 input, 8,224 output, 76,657 cache creation, 675,258 cache read.
+
+**Review Session: Non-critical Findings**
+
+- evaluate's withPlace edits the conflicting-rows action parse already wrote: it strips the "It's on … to check." sentence with a regex and puts in a new one. It would be cleaner to have evaluate build that sentence, rather than parse writing it first.
+- Duplicated helpers: conflicts.ts redefines normalize (same as evaluate.ts), and the "line 25" / "lines 5 and 47" label is written separately in ConflictsTable.tsx (lineLabel) and email.ts (describeLine).
+
+**Gate passed**: every command exited 0 (log: `.sandcastle/logs/gate-10-2026-12-13T13-37-54-545Z.log`).
+
+Usage: Body writer 2 input, 1,601 output, 63,903 cache creation, 12,015 cache read.
