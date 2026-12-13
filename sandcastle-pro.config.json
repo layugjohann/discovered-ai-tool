@@ -8,5 +8,5 @@
   "effort": "medium",
   "sandbox": "native",
   "pullRequest": true,
-  "stack": "run"
+  "stack": false
 }

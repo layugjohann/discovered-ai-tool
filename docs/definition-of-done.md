@@ -32,7 +32,7 @@ The two cases the customer named ("finished the assessment, nobody called" and "
 
 ## Assumptions (pending answers from the Discovered Reviewer)
 
-- When rows for the same Application conflict, the newest Status Date wins and the conflict goes into the Data Check.
+- ~~When rows for the same Application conflict, the newest Status Date wins and the conflict goes into the Data Check.~~ Replaced on 13 Dec: see below.
 - Slash dates are month/day unless the file proves otherwise.
 - The As-of Date defaults to the newest Status Date in the Export.
 - Hiring Manager emails are entered once by the Office Manager and remembered in the browser.
@@ -59,3 +59,8 @@ Everything above is as I wrote it before building. Here's what changed once I sa
 - **"Line", not "row".** Point 2 above says "every row is accounted for". The page says "line" everywhere, because "line 14" is what the Office Manager will find when she opens the file.
 - **A missing column is reported once.** If the file is missing a column the tool needs (name, job or step), nothing can be read. The page says so once and lists every line it skipped, so "every line is accounted for" still holds.
 - **The questions are still open.** I haven't had answers yet, so the assumptions above still stand.
+
+## Changed since (13 Dec 2026)
+
+- **When lines disagree, the tool no longer picks one.** I had assumed the newest Status Date wins. That meant Tara Reyes's "Offer Sent" line (24 Nov) lost to her "New candidate" line (30 Nov), and the only sign of it was in the Data Check. Mike Torres never heard about an offer that may still be open. Now, when the lines for one Application disagree on Status or Status Date, it's a **Conflicting Application**. It goes at the top of the Hiring Manager's list and email under "Check these first: lines disagree in the export", with every line's Status and date, and the Next Action "Check the current Status in Discovered." If one of the lines is Offer Sent, it adds "If an offer is out, follow up on it." The tool doesn't judge these Stuck or not. Rosa Lopez (Plumber) is flagged the same way: an "Interview Scheduled" line from 17 Nov, which would be 13 days and Stuck, sat behind a newer "New candidate" line.
+- **Question 1 is still open.** If Discovered confirms that the export is a log of status changes, the newest line could be trusted again. Until then, the tool asks instead of guessing.

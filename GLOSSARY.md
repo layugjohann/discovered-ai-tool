@@ -72,14 +72,18 @@ _Avoid_: recommendation, to-do
 An Application in an open Status with no readable Status Date; it might be Stuck but its Days Stuck is unknown.
 _Avoid_: invalid row
 
+**Conflicting Application**:
+An Application whose Lines disagree on Status or Status Date. The tool does not choose between them, and does not judge it Stuck or not; the Hiring Manager checks which is right.
+_Avoid_: duplicate, conflict row
+
 ## Outputs
 
 **Stuck List**:
-One Hiring Manager's Stuck and Undated Applications, delivered as an email draft. The draft names the 50 longest-waiting Stuck Applications and counts the rest by Status, then lists the Undated Applications separately (also up to 50); the page shows them all.
+One Hiring Manager's Stuck, Undated and Conflicting Applications, delivered as an email draft. The draft names the 50 longest-waiting Stuck Applications and counts the rest by Status, then lists the Undated and the Conflicting Applications separately (each up to 50); the page shows them all.
 _Avoid_: report, digest
 
 **Unassigned List**:
-Stuck and Undated Applications with no Hiring Manager, shown to the Office Manager to route by hand.
+Stuck, Undated and Conflicting Applications with no Hiring Manager, shown to the Office Manager to route by hand.
 _Avoid_: orphans, unknown
 
 **Data Check**:

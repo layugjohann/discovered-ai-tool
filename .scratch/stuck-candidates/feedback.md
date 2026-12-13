@@ -1,0 +1,5 @@
+Hi Johann,
+
+Thanks for sending your practical. Here's one piece of feedback:
+
+Your tool keeps Tara Reyes's 'New candidate' line (30 Nov) over her 'Offer Sent' line (24 Nov) for the same HVAC job. It notes the conflict only on the Data Check page, so Mike Torres's email never mentions a possible open offer. You raised this as a question, but meanwhile the tool decides quietly for the customer, and a forgotten offer is the costliest stuck candidate. Good looks like: when lines for one Application disagree, the manager's list and email flag it to check, showing both Statuses and dates, and a test on the sample proves it. Please reply within 48 hours with what you changed, how you checked it, and your raw agent logs for the new work. You're welcome to ask us questions about this feedback, or push back if you think we've got it wrong.
