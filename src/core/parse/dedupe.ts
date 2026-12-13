@@ -1,5 +1,7 @@
-// Merges rows that belong to the same Application: exact copies and conflicting rows.
-import type { Application, DataCheckEntry, IsoDate } from '../types';
+// Merges rows that belong to the same Application: exact copies, rows that differ only in other
+// columns, and rows that disagree on Status or Status Date (a Conflicting Application).
+import { DID_NOT_CHOOSE, managersOnLines, whereItIs } from '../conflicts';
+import type { Application, ConflictingLine, DataCheckEntry, IsoDate } from '../types';
 import { displayDate } from './dates';
 import { fold, joinList, lineList, plural, quoted } from './text';
 
@@ -27,8 +29,41 @@ interface Variant {
 
 export interface Merged {
   application: Application;
-  /** The row whose values the Application carries. */
+  /** The row whose values the Application carries (for a Conflicting Application, the newest line, for display). */
   kept: Row;
+}
+
+/** What a line says about Status and Status Date, after normalizing ("24 Nov 2026" = "2026-11-24"). */
+const statusKey = (row: Row) => JSON.stringify([fold(row.status), row.statusDate ?? fold(row.rawDate)]);
+
+/**
+ * One entry per distinct Status, Status Date and Hiring Manager, so exact copies share one.
+ * Sorted oldest Status Date first, undated last, ties by first line number.
+ */
+function conflictingLinesOf(group: Row[]): ConflictingLine[] {
+  const byKey = new Map<string, ConflictingLine>();
+  for (const row of group) {
+    const key = JSON.stringify([statusKey(row), fold(row.hiringManager ?? '')]);
+    const entry = byKey.get(key);
+    if (entry) entry.lines.push(row.line);
+    else {
+      byKey.set(key, {
+        lines: [row.line],
+        status: row.status,
+        statusDate: row.statusDate,
+        rawDate: row.rawDate.trim(),
+        hiringManager: row.hiringManager,
+      });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => {
+    if (a.statusDate !== b.statusDate) {
+      if (a.statusDate === null) return 1;
+      if (b.statusDate === null) return -1;
+      return a.statusDate < b.statusDate ? -1 : 1;
+    }
+    return a.lines[0] - b.lines[0];
+  });
 }
 
 function signature(row: Row): string {
@@ -136,6 +171,9 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
     const kept = winner.rows[0];
     const sourceRows = group.map((r) => r.line).sort((a, b) => a - b);
 
+    const conflicting = new Set(group.map(statusKey)).size > 1;
+    const conflictingLines = conflicting ? conflictingLinesOf(group) : null;
+
     if (variants.length > 1) {
       const dropped = variants
         .filter((v) => v !== winner)
@@ -150,7 +188,9 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
         message:
           `${kept.candidateName || 'A Candidate with no name'}${job} appears on ${plural(sourceRows.length, 'line')} ` +
           `with different details: ${joinList(variants.map(describeVariant), variants.length)}.`,
-        action: `We kept ${kept.status ? `${quoted(kept.status)} from ` : ''}${lineList([winner.lastLine])} because ${whyKept(winner, variants)}.${droppedSentence(dropped)}`,
+        action: conflictingLines
+          ? `${DID_NOT_CHOOSE} ${whereItIs(managersOnLines(conflictingLines))}${droppedSentence(dropped)}`
+          : `We kept ${kept.status ? `${quoted(kept.status)} from ` : ''}${lineList([winner.lastLine])} because ${whyKept(winner, variants)}.${droppedSentence(dropped)}`,
         rows: sourceRows,
       });
     }
@@ -169,6 +209,7 @@ export function mergeRows(rows: Row[]): { merged: Merged[]; dataCheck: DataCheck
         assessmentScore: kept.assessmentScore,
         sourceRows,
         extra: kept.extra,
+        conflictingLines,
       },
     });
   }

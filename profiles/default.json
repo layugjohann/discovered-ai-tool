@@ -40,7 +40,8 @@
     "Offer Sent": {
       "thresholdDays": 7,
       "reason": "Offer sent, no answer recorded",
-      "nextAction": "Follow up on the offer"
+      "nextAction": "Follow up on the offer",
+      "ifConflicting": "If an offer is out, follow up on it."
     },
     "Rejected": {
       "thresholdDays": null,

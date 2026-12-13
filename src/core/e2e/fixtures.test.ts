@@ -12,6 +12,8 @@ interface Expected {
   applications: number;
   stuck: number;
   undated: number;
+  /** Conflicting Applications (Issue 10); 0 when left out. */
+  conflicting?: number;
   unassigned: number;
   kinds: DataCheckKind[];
 }
@@ -25,7 +27,7 @@ const FIXTURES: Expected[] = [
   { file: 'mixed-dates.csv', dataLines: range(2, 9), applications: 8, stuck: 4, undated: 1, unassigned: 0, kinds: ['date-order-assumed', 'unreadable-date'] },
   { file: 'dmy-dates.csv', dataLines: range(2, 6), applications: 5, stuck: 3, undated: 0, unassigned: 0, kinds: [] },
   {
-    file: 'duplicates.csv', dataLines: range(2, 9), applications: 5, stuck: 3, undated: 0, unassigned: 1,
+    file: 'duplicates.csv', dataLines: range(2, 9), applications: 5, stuck: 3, undated: 0, conflicting: 1, unassigned: 1,
     kinds: ['conflicting-rows', 'duplicate-row', 'missing-hiring-manager', 'multiple-jobs'],
   },
   { file: 'reordered-extra-columns.csv', dataLines: range(2, 4), applications: 3, stuck: 2, undated: 0, unassigned: 0, kinds: ['unknown-column'] },
@@ -49,7 +51,12 @@ describe.each(FIXTURES)(`$file (As-of Date ${AS_OF})`, (expected) => {
   it('has the expected counts and Data Check kinds', () => {
     const { parsed, report } = run(text);
     expect(parsed.applications).toHaveLength(expected.applications);
-    expect(counts(report)).toEqual({ stuck: expected.stuck, undated: expected.undated, unassigned: expected.unassigned });
+    expect(counts(report)).toEqual({
+      stuck: expected.stuck,
+      undated: expected.undated,
+      conflicting: expected.conflicting ?? 0,
+      unassigned: expected.unassigned,
+    });
     expect(kindsOf(report)).toEqual([...expected.kinds].sort());
   });
 
@@ -63,7 +70,7 @@ const list = (file: string, manager: string) => run(readFixture(file)).report.st
 describe('fixture details', () => {
   it('normal.csv: each open Status is Stuck one day past its Threshold and not on it', () => {
     const { report } = run(readFixture('normal.csv'));
-    expect(report.outcomes).toEqual({ stuck: 6, undated: 0, 'on-track': 6, closed: 2, 'unknown-status': 0 });
+    expect(report.outcomes).toEqual({ stuck: 6, undated: 0, 'on-track': 6, closed: 2, 'unknown-status': 0, conflicting: 0 });
     expect(report.stuckLists.map((l) => l.hiringManager)).toEqual(['Dana Wu', 'Mike Torres']);
     expect(summary(list('normal.csv', 'Dana Wu').items)).toEqual([
       ['Kim Rowe', 'Office Assistant', 29],
@@ -112,13 +119,27 @@ describe('fixture details', () => {
     ]);
   });
 
-  it('duplicates.csv: merges copies, keeps the newest conflicting row, keeps three jobs apart', () => {
+  it('duplicates.csv: merges copies, makes Bram Cole a Conflicting Application, keeps three jobs apart', () => {
     const { parsed, report } = run(readFixture('duplicates.csv'));
     const ava = parsed.applications.find((a) => a.email === 'ava.bloom@example.com')!;
     expect(ava.sourceRows).toEqual([2, 3, 4]);
     expect(ava.candidateName).toBe('Ava Bloom');
+    expect(ava.conflictingLines).toBeNull();
+    // Worked by hand: line 5 says Offer Sent on 25 Nov, line 6 Interview Scheduled on 15 Nov. They disagree, so
+    // neither is chosen; both name Dana Wu. Oldest Status Date first: line 6, then line 5.
     const bram = parsed.applications.find((a) => a.candidateName === 'Bram Cole')!;
-    expect(bram).toMatchObject({ status: 'Offer Sent', statusDate: '2026-11-25', sourceRows: [5, 6] });
+    expect(bram.sourceRows).toEqual([5, 6]);
+    expect(bram.conflictingLines!.map((l) => [l.status, l.statusDate, l.lines, l.hiringManager])).toEqual([
+      ['Interview Scheduled', '2026-11-15', [6], 'Dana Wu'],
+      ['Offer Sent', '2026-11-25', [5], 'Dana Wu'],
+    ]);
+    const dana = list('duplicates.csv', 'Dana Wu');
+    expect(dana.conflicting.map((i) => [i.application.candidateName, i.nextAction])).toEqual([
+      ['Bram Cole', 'Check the current Status in Discovered. If an offer is out, follow up on it.'],
+    ]);
+    expect(report.dataCheck.find((e) => e.kind === 'conflicting-rows')!.action).toBe(
+      "We didn't choose between them. It's on Dana Wu's list to check.",
+    );
     expect(parsed.applications.filter((a) => a.candidateName === 'Cleo Dunn')).toHaveLength(3);
     expect(report.dataCheck.find((e) => e.kind === 'multiple-jobs')!.rows).toEqual([7, 8, 9]);
     expect(summary(report.unassigned.items)).toEqual([['Cleo Dunn', 'Electrician', 29]]);

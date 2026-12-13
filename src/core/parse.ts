@@ -276,7 +276,9 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
     : [];
 
   // Applications with no usable Status Date.
-  const blankDate = merged.filter((m) => m.kept.statusDate === null && m.kept.rawDate.trim() === '');
+  // A Conflicting Application's lines are described in its conflicting-rows entry instead.
+  const judged = merged.filter((m) => m.application.conflictingLines === null);
+  const blankDate = judged.filter((m) => m.kept.statusDate === null && m.kept.rawDate.trim() === '');
   const missingDate: DataCheckEntry[] = blankDate.length
     ? [
         {
@@ -289,7 +291,7 @@ export function parseExport(csvText: string, profile: CustomerProfile): ParseRes
         },
       ]
     : [];
-  const unreadable: DataCheckEntry[] = merged
+  const unreadable: DataCheckEntry[] = judged
     .filter((m) => m.kept.statusDate === null && m.kept.rawDate.trim() !== '')
     .map((m) => ({
       kind: 'unreadable-date',

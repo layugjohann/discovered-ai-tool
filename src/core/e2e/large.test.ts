@@ -46,4 +46,4 @@ describe('large.csv', () => {
   });
 });
 
-const LARGE_COUNTS = { applications: 11907, counts: { stuck: 9432, undated: 40, unassigned: 1364 } };
+const LARGE_COUNTS = { applications: 11907, counts: { stuck: 9405, undated: 40, conflicting: 37, unassigned: 1364 } };
