@@ -303,6 +303,16 @@ describe('evaluate: Conflicting Applications (Issue 10)', () => {
     expect(report.unassigned.conflicting).toEqual([]);
   });
 
+  it("names the manager in the action as their Stuck List does", () => {
+    const report = fromCsv([
+      'Bo Li,bo@example.com,Roofer,MIKE TORRES,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Plumber,Mike Torres,Offer Sent,2026-11-01,',
+      'Ann Ng,ann@example.com,Plumber,Mike Torres,Interview Scheduled,2026-11-20,',
+    ]);
+    expect(report.stuckLists.map((l) => l.hiringManager)).toEqual(['MIKE TORRES']);
+    expect(conflictAction(report)).toBe("We didn't choose between them. It's on MIKE TORRES's list to check.");
+  });
+
   it('puts it on the Unassigned List when no line names a Hiring Manager', () => {
     const report = fromCsv([
       'Ann Ng,ann@example.com,Plumber,,Offer Sent,2026-11-01,',

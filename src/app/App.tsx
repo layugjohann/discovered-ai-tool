@@ -127,6 +127,10 @@ export default function App({ profile = defaultProfile, today = todayOnThisCompu
     const names = new Map<string, string>();
     for (const app of parsed?.applications ?? []) {
       if (app.hiringManager) names.set(normalizeKey(app.hiringManager), app.hiringManager);
+      // A Conflicting Application's older lines may name someone its newest line doesn't.
+      for (const line of app.conflictingLines ?? []) {
+        if (line.hiringManager && !names.has(normalizeKey(line.hiringManager))) names.set(normalizeKey(line.hiringManager), line.hiringManager);
+      }
     }
     for (const manager of Object.values(overrides)) names.set(normalizeKey(manager), manager);
     return [...names.values()].sort((a, b) => a.localeCompare(b));

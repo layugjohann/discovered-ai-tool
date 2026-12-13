@@ -133,7 +133,7 @@ export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: Ev
   const buckets = new Map<string, Bucket>();
   const unassigned: Bucket = { displayName: '', items: [], undated: [], conflicting: [] };
   /** Where each Conflicting Application went, keyed by its lines, to say so in its conflicting-rows entry. */
-  const conflictPlaces = new Map<string, string[]>();
+  const conflictBuckets = new Map<string, Bucket[]>();
   const unknownStatuses: Groups = new Map();
   const noManagerByJob: Groups = new Map();
   const futureDated: Application[] = [];
@@ -143,12 +143,13 @@ export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: Ev
       // Judged before any rule: never Stuck, Undated, on track or Closed.
       outcomes.conflicting++;
       const managers = conflictManagersOf(app, overrides);
-      conflictPlaces.set(linesKey(app.sourceRows), managers);
       if (managers.length === 0) addToGroup(noManagerByJob, app.jobTitle, app);
       if (app.statusDate !== null && daysBetween(app.statusDate, asOfDate) < 0) futureDated.push(app);
       const item: ConflictItem = { application: app, nextAction: conflictNextAction(app, rules) };
       const targets = managers.length ? managers.map((m) => bucketFor(buckets, unassigned, m)) : [unassigned];
-      for (const bucket of new Set(targets)) bucket.conflicting.push(item);
+      const places = [...new Set(targets)];
+      for (const bucket of places) bucket.conflicting.push(item);
+      conflictBuckets.set(linesKey(app.sourceRows), places.filter((b) => b !== unassigned));
       continue;
     }
     const hiringManager = hiringManagerOf(app, overrides);
@@ -164,6 +165,8 @@ export function evaluate(parsed: ParseResult, profile: CustomerProfile, opts: Ev
     }
   }
 
+  // Name each manager as their Stuck List does, so the Data Check and the list agree on the spelling.
+  const conflictPlaces = new Map([...conflictBuckets].map(([key, places]) => [key, places.map((b) => b.displayName)]));
   const stuckLists: StuckList[] = [...buckets.values()]
     .map((b) => ({
       hiringManager: b.displayName,
